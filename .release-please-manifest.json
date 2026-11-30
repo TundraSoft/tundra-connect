@@ -22,6 +22,7 @@
   "connectors/open-meteo": "0.1.0",
   "connectors/openexchange": "0.3.0",
   "connectors/openweathermap": "0.2.0",
+  "connectors/paddle": "0.0.0",
   "connectors/paypal": "0.2.0",
   "connectors/polymarket": "0.4.0",
   "connectors/pyth": "0.1.1",

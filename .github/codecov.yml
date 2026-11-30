@@ -105,6 +105,10 @@ component_management:
         name: openweathermap
         paths:
           - connectors/openweathermap/**
+      - component_id: paddle
+        name: paddle
+        paths:
+          - connectors/paddle/**
       - component_id: paypal
         name: paypal
         paths:
