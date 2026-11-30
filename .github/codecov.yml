@@ -13,6 +13,10 @@ coverage:
 
 component_management:
   individual_components:
+      - component_id: affonso
+        name: affonso
+        paths:
+          - connectors/affonso/**
       - component_id: algolia
         name: algolia
         paths:

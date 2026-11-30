@@ -10,6 +10,7 @@ body:
       label: Connect
       description: Which connect is this for?
       options:
+        - Affonso
         - Algolia
         - AviationWeather
         - AzureBlob

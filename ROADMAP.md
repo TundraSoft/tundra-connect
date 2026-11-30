@@ -17,6 +17,7 @@ if you'd like to champion one.
 
 38 connects are implemented today:
 
+- **[Affonso](connectors/affonso/README.md)** — Typed Affonso affiliate-marketing API client: manage affiliates, referrals, commissions, bonuses, payouts and coupons, track clicks, signups and conversions server-side, sign affiliates into the portal, and verify webhook signatures.
 - **[Algolia](connectors/algolia/README.md)** — Typed Algolia Search client: search, save, fetch, delete and browse index records, and wait for indexing tasks to finish.
 - **[AviationWeather](connectors/aviationweather/README.md)** — Typed aviationweather.gov Data API client for Deno, Bun, Node.js and Cloudflare Workers: METAR and SPECI observations, TAFs and the bulk METAR cache, with raw report text and the exact remark T-group temperatures.
 - **[AzureBlob](connectors/azure-blob/README.md)** — Typed Azure Blob Storage client with Shared Key or SAS auth: upload, download, list, inspect and delete blobs, including streamed block uploads and downloads for large files.
