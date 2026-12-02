@@ -2280,11 +2280,17 @@ describe({
       asserts.assertEquals(updown.cryptoMarketConfig!.twapEnabled, true);
       asserts.assert((updown.cryptoMarketConfig!.twapLookbackSeconds ?? 0) > 0);
       asserts.assert(updown.feeSchedule && updown.feeSchedule.rate > 0);
-      asserts.assertEquals(updown.version, 'v1');
+      // New up/down windows moved from v1 to Protocol V2 in Polymarket's
+      // 2026-11 migration; either is a typed, routable version.
+      asserts.assert(
+        updown.version === 'v1' || updown.version === 'v2',
+        `unexpected market version ${JSON.stringify(updown.version)}`,
+      );
       const fee = estimateFees(updown, { price: 0.5, shares: 100 });
+      const curve = Math.pow(0.25, updown.feeSchedule.exponent);
       asserts.assertEquals(
         fee.takerFee,
-        Math.round(100 * updown.feeSchedule.rate * 0.25 * 1e5) / 1e5,
+        Math.round(100 * updown.feeSchedule.rate * curve * 1e5) / 1e5,
       );
     });
   },
