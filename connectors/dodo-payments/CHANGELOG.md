@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/TundraSoft/tundra-connect/compare/dodo-payments-v0.7.0...dodo-payments-v0.8.0) (2026-12-02)
+
+
+### Features
+
+* **dodo-payments:** add listAllAddons, dispute and settlement fields, typed error getters ([391011a](https://github.com/TundraSoft/tundra-connect/commit/391011a803952cd0a3f7775b51d3fc761fb60253)), closes [#72](https://github.com/TundraSoft/tundra-connect/issues/72)
+* **dodo-payments:** listAllAddons, dispute fields, typed error getters across payment connects ([0736c2a](https://github.com/TundraSoft/tundra-connect/commit/0736c2a656c111a10a5882e2e89e2a06888a1256))
+
+
+### Documentation
+
+* point callers at the fetch transport option instead of _fetch ([ea23a57](https://github.com/TundraSoft/tundra-connect/commit/ea23a57ac03481bf5b488d406d4ebe99c58ccf01)), closes [#73](https://github.com/TundraSoft/tundra-connect/issues/73)
+
 ## [0.7.0](https://github.com/TundraSoft/tundra-connect/compare/dodo-payments-v0.6.0...dodo-payments-v0.7.0) (2026-10-21)
 
 

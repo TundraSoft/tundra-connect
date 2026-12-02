@@ -1,6 +1,6 @@
 {
   "name": "@tundraconnect/affonso",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed Affonso affiliate-marketing API client: manage affiliates, referrals, commissions, bonuses, payouts and coupons, track clicks, signups and conversions server-side, sign affiliates into the portal, and verify webhook signatures.",
   "exports": {
     ".": "./mod.ts",

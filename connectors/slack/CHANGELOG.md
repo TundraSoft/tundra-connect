@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/TundraSoft/tundra-connect/compare/slack-v0.2.0...slack-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **slack:** add Incoming Webhook mode ([8bf7bbc](https://github.com/TundraSoft/tundra-connect/commit/8bf7bbcfdf40e3136b48f1dd8d407eddd1ad0259))
+* **slack:** add Incoming Webhook mode ([332d5d1](https://github.com/TundraSoft/tundra-connect/commit/332d5d139c0ae501fd70b42681c327cff987b4b7)), closes [#76](https://github.com/TundraSoft/tundra-connect/issues/76)
+
+
+### Documentation
+
+* point callers at the fetch transport option instead of _fetch ([ea23a57](https://github.com/TundraSoft/tundra-connect/commit/ea23a57ac03481bf5b488d406d4ebe99c58ccf01)), closes [#73](https://github.com/TundraSoft/tundra-connect/issues/73)
+
 ## [0.2.0](https://github.com/TundraSoft/tundra-connect/compare/slack-v0.1.2...slack-v0.2.0) (2026-10-04)
 
 

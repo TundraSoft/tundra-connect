@@ -1,6 +1,6 @@
 {
   "name": "@tundraconnect/paddle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Typed Paddle Billing client: products, prices, discounts, customers, checkout transactions and invoices, subscription changes, cancel and pause, refunds, customer portal links, events, and Paddle-Signature webhook verification.",
   "exports": {
     ".": "./mod.ts",

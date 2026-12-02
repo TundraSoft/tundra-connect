@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/TundraSoft/tundra-connect/compare/paypal-v0.3.0...paypal-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **dodo-payments:** listAllAddons, dispute fields, typed error getters across payment connects ([0736c2a](https://github.com/TundraSoft/tundra-connect/commit/0736c2a656c111a10a5882e2e89e2a06888a1256))
+* **paypal:** add typed vendorCode and status getters to PayPalError ([aabf766](https://github.com/TundraSoft/tundra-connect/commit/aabf7664dddd218da9d19769d295669ed7c71e20))
+
+
+### Documentation
+
+* point callers at the fetch transport option instead of _fetch ([ea23a57](https://github.com/TundraSoft/tundra-connect/commit/ea23a57ac03481bf5b488d406d4ebe99c58ccf01)), closes [#73](https://github.com/TundraSoft/tundra-connect/issues/73)
+
 ## [0.3.0](https://github.com/TundraSoft/tundra-connect/compare/paypal-v0.2.0...paypal-v0.3.0) (2026-12-02)
 
 
