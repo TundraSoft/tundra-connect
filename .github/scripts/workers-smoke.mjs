@@ -10,9 +10,12 @@
  *    the workspace import aliases through `tsconfig.json`).
  * 2. Load the bundle inside real workerd via Miniflare, WITHOUT the
  *    `nodejs_compat` flag — the strict form of "Web-APIs-only".
- * 3. Construct a client and push one request through the whole pipeline
- *    (option validation, auth injection, request signing, send, response
- *    handling) against a stubbed `_fetch` that answers 429. The specs pick
+ * 3. Construct a client with a stub `fetch` option (RESTler's transport
+ *    hook) that answers 429, and push one request through the whole
+ *    pipeline (option validation, auth injection, request signing, send,
+ *    response handling). Miniflare's outbound service is a tripwire: a
+ *    connect that drops the option, or sends a request around it, reaches
+ *    the network and fails. The specs pick
  *    the calls that exercise each connect's riskiest runtime surface: SigV4,
  *    Azure Shared Key, the GCS RS256 JWT, Kalshi's RSA-PSS, Polymarket's
  *    secp256k1/EIP-712 signing, and Ed25519/ECDSA webhook verification.
@@ -161,15 +164,15 @@ function workerSource(spec) {
 export default {
   async fetch() {
     const out = { fetched: 0 };
+    const transport = async () => {
+      out.fetched++;
+      return new Response('{}', {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '1' },
+      });
+    };
     try {
-      const c = ${spec.make};
-      c._fetch = async () => {
-        out.fetched++;
-        return new Response('{}', {
-          status: 429,
-          headers: { 'content-type': 'application/json', 'retry-after': '1' },
-        });
-      };
+      const c = ${injectFetch(spec.make)};
       await ${spec.call};
       out.outcome = 'resolved';
     } catch (e) {
@@ -181,6 +184,13 @@ export default {
     return Response.json(out);
   },
 };`;
+}
+
+// Adds `fetch: transport` to the constructor's options object.
+function injectFetch(make) {
+  const at = make.indexOf('({');
+  if (at < 0) throw new Error(`cannot inject fetch into: ${make}`);
+  return `${make.slice(0, at + 2)} fetch: transport,${make.slice(at + 2)}`;
 }
 
 const bundles = new Map();
@@ -209,10 +219,11 @@ function verdict(spec, out) {
   }
   if (spec.webhook) {
     return out.outcome === 'rejected' && out.code === spec.webhook &&
-        out.fetched === 0
+        out.fetched === 0 && !out.leaked
       ? null
       : `expected ${spec.webhook} with no fetch`;
   }
+  if (out.leaked > 0) return `bypassed the fetch option (${out.leaked} real request(s))`;
   if (out.fetched < 1) return 'never reached fetch';
   if (out.outcome !== 'rejected' || out.error !== spec.error) {
     return `expected a ${spec.error}`;
@@ -227,16 +238,22 @@ for (const spec of specs) {
   const name = spec.label ? `${spec.dir} (${spec.label})` : spec.dir;
   let problem;
   let out = {};
+  // Any request that leaves the worker for the network lands here instead.
+  let leaked = 0;
   const mf = new Miniflare({
     modules: [
       { type: 'ESModule', path: 'worker.mjs', contents: spec.socket ? socketWorkerSource(spec) : workerSource(spec) },
       { type: 'ESModule', path: 'lib.mjs', contents: await bundle(spec.dir) },
     ],
     compatibilityDate: COMPATIBILITY_DATE,
+    outboundService: () => {
+      leaked++;
+      return new Response('outbound network blocked by workers-smoke', { status: 599 });
+    },
   });
   try {
     const res = await mf.dispatchFetch('http://smoke.test/');
-    out = await res.json();
+    out = { ...(await res.json()), leaked };
     problem = verdict(spec, out);
   } catch (e) {
     problem = `worker failed to load or run: ${String(e?.message ?? e).slice(0, 400)}`;

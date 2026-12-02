@@ -25,6 +25,8 @@ jobs:
       - run: deno task check:types
       - name: Vendored socket core drift check
         run: deno run --allow-read .github/scripts/socket-core.ts
+      - name: fetch transport option accepted by every connect
+        run: deno task check:fetch-option
       - name: Generated config drift check
         run: deno task workspace:sync:check
 

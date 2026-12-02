@@ -132,21 +132,29 @@ credential and a different envelope from siteverify, and is left out.
 
 ## Custom transport
 
-Subclass and reassign the protected `_fetch`:
+Pass a `fetch` function in the options to route every request through
+your own transport:
 
 ```ts
-import {
-  CloudflareTurnstile,
-  type CloudflareTurnstileOptions,
-} from '@tundraconnect/cloudflare-turnstile';
+import { CloudflareTurnstile } from '@tundraconnect/cloudflare-turnstile';
 
-class RoutedTurnstile extends CloudflareTurnstile {
-  constructor(options: CloudflareTurnstileOptions, transport: typeof fetch) {
-    super(options);
-    this._fetch = transport;
-  }
-}
+// Logs method, status and latency. Not the URL: some APIs carry a key in it.
+const traced = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const started = Date.now();
+  const response = await fetch(input, init);
+  console.log(init?.method ?? 'GET', response.status, Date.now() - started);
+  return response;
+};
+
+const turnstile = new CloudflareTurnstile({
+  auth: { type: 'CUSTOM', secretKey: 'YOUR_SECRET_KEY' },
+  fetch: traced,
+});
 ```
+
+Your `fetch` must pass `init.signal` on: `timeout` aborts a request only
+through it. It cannot be combined with RESTler's `tls` or `socketPath`
+options.
 
 ---
 

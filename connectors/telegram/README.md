@@ -54,8 +54,10 @@ const outage = new TelegramError('SERVICE_UNAVAILABLE', { status: 503 });
 console.log(outage.code);
 ```
 
-To exercise the client itself against a fake transport, subclass it and
-reassign the protected `_fetch`. `Telegram.verifyWebhookRequest` and
+To exercise the client itself against a fake transport, pass a `fetch`
+function in the constructor options. The client sends every request
+through it, so the same option fits a proxy, a tracing wrapper or an
+SSRF-pinned fetch. `Telegram.verifyWebhookRequest` and
 `Telegram.parseCommand` are pure and need no client at all.
 
 ## Documentation

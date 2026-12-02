@@ -159,21 +159,30 @@ covers the common case.
 
 ## Custom transport
 
-Subclass and reassign the protected `_fetch`:
+Pass a `fetch` function in the options to route every request through
+your own transport:
 
 ```ts
-import {
-  CloudflareDNS,
-  type CloudflareDNSOptions,
-} from '@tundraconnect/cloudflare-dns';
+import { CloudflareDNS } from '@tundraconnect/cloudflare-dns';
 
-class RoutedDNS extends CloudflareDNS {
-  constructor(options: CloudflareDNSOptions, transport: typeof fetch) {
-    super(options);
-    this._fetch = transport;
-  }
-}
+// Logs method, status and latency. Not the URL: some APIs carry a key in it.
+const traced = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const started = Date.now();
+  const response = await fetch(input, init);
+  console.log(init?.method ?? 'GET', response.status, Date.now() - started);
+  return response;
+};
+
+const dns = new CloudflareDNS({
+  auth: { type: 'BEARER', token: 'YOUR_API_TOKEN' },
+  zoneId: 'YOUR_ZONE_ID',
+  fetch: traced,
+});
 ```
+
+Your `fetch` must pass `init.signal` on: `timeout` aborts a request only
+through it. It cannot be combined with RESTler's `tls` or `socketPath`
+options.
 
 ---
 

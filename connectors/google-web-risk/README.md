@@ -85,22 +85,29 @@ after the vendor's hint, and that wait sits _outside_ `timeout`.
 ## Custom transport
 
 To route requests through your own transport (a test double, a tracing
-wrapper, a Worker's `fetch` binding), subclass the client and reassign the
-protected `_fetch`:
+wrapper, an egress proxy, a Worker's `fetch` binding), pass a `fetch`
+function in the options:
 
 ```ts
-import {
-  GoogleWebRisk,
-  type GoogleWebRiskOptions,
-} from '@tundraconnect/google-web-risk';
+import { GoogleWebRisk } from '@tundraconnect/google-web-risk';
 
-class RoutedWebRisk extends GoogleWebRisk {
-  constructor(options: GoogleWebRiskOptions, transport: typeof fetch) {
-    super(options);
-    this._fetch = transport;
-  }
-}
+// Logs method, status and latency. Not the URL: some APIs carry a key in it.
+const traced = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const started = Date.now();
+  const response = await fetch(input, init);
+  console.log(init?.method ?? 'GET', response.status, Date.now() - started);
+  return response;
+};
+
+const webRisk = new GoogleWebRisk({
+  auth: { type: 'CUSTOM', apiKey: 'YOUR_API_KEY' },
+  fetch: traced,
+});
 ```
+
+Your `fetch` must pass `init.signal` on: `timeout` aborts a request only
+through it. It cannot be combined with RESTler's `tls` or `socketPath`
+options.
 
 ## Testing your code
 
@@ -115,8 +122,8 @@ const outage = new GoogleWebRiskError('SERVICE_UNAVAILABLE', { status: 503 });
 console.log(outage.code, outage.transient);
 ```
 
-To exercise the client itself against a fake transport, subclass it and
-reassign the protected `_fetch` (see Custom transport above).
+To exercise the client itself against a fake transport, pass the `fetch`
+option (see Custom transport above).
 
 ## Documentation
 
