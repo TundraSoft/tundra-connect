@@ -6,6 +6,17 @@ import {
 } from './StripeErrorCodes.ts';
 
 /** Metadata supplied with a {@link StripeError}. */
+/**
+ * A context value as a string, or `undefined`: skips non-strings, empty
+ * strings, and the `<key unavailable>` placeholder the constructor fills in
+ * for a message template's missing value.
+ */
+const readContextString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' &&
+    !/^<\w+ unavailable>$/.test(value)
+    ? value
+    : undefined;
+
 export type StripeErrorMetadata = {
   vendor: string;
   originalCode?: StripeErrorCode;
@@ -35,6 +46,25 @@ export class StripeError<
    * or a misconfiguration.
    */
   public readonly transient: boolean;
+
+  /**
+   * The vendor's own error code: Stripe's `error.code`, e.g. `card_declined`. `undefined` when the error didn't
+   * come from a vendor response (a timeout, local validation) or the
+   * response carried no code. Prefer {@link code} for branching; this is
+   * for logging and vendor-specific handling.
+   */
+  get vendorCode(): string | undefined {
+    return readContextString(this.getContextValue('vendorCode' as keyof M));
+  }
+
+  /**
+   * The HTTP status of the response behind this error, or `undefined` when
+   * there was no response (a timeout, a network failure, local validation).
+   */
+  get status(): number | undefined {
+    const value = this.getContextValue('status' as keyof M);
+    return typeof value === 'number' ? value : undefined;
+  }
 
   /** Formats every message as `[Stripe] <timestamp>: <message>`. */
   protected override get _messageTemplate(): string {
