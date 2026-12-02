@@ -385,16 +385,16 @@ export class PayPal extends RESTler<PayPalOptions> {
    * @example
    * ```typescript
    * // Full refund
-   * await client.refundCapture(capture.id);
+   * await client.createRefund(capture.id);
    *
    * // Partial refund
-   * await client.refundCapture(capture.id, {
+   * await client.createRefund(capture.id, {
    *   amount: { currency_code: 'USD', value: '5.00' },
    *   note_to_payer: 'Partial refund for damaged item',
    * });
    * ```
    */
-  public async refundCapture(
+  public async createRefund(
     captureId: string,
     request: RefundRequestSchema = {},
     options: IdempotentRequestOptions = {},
@@ -415,6 +415,28 @@ export class PayPal extends RESTler<PayPalOptions> {
       },
       RefundSchemaObject,
     );
+  }
+
+  /**
+   * Old name for {@link createRefund}, kept so existing code keeps working.
+   *
+   * @deprecated Use {@link createRefund}. Every payment connect issues a
+   * refund with `createRefund`; this alias will be removed in a future
+   * major version.
+   *
+   * @throws {PayPalError} as {@link createRefund}.
+   *
+   * @example
+   * ```typescript
+   * await client.refundCapture(capture.id);
+   * ```
+   */
+  public async refundCapture(
+    captureId: string,
+    request: RefundRequestSchema = {},
+    options: IdempotentRequestOptions = {},
+  ): Promise<RefundSchema> {
+    return await this.createRefund(captureId, request, options);
   }
 
   /**

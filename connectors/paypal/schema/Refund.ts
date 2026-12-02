@@ -7,7 +7,7 @@ import {
 } from './Common.ts';
 
 /**
- * Type definition for `refundCapture`'s request body
+ * Type definition for `createRefund`'s request body
  * (`POST /v2/payments/captures/{capture_id}/refund`).
  *
  * Scoped to `amount`/`note_to_payer` per this connect's v1 brief — PayPal
@@ -32,7 +32,7 @@ const _refundRequestSchema: BaseGuardian<RefundRequestSchema> = Guardian
       'Request body for POST /v2/payments/captures/{capture_id}/refund, validated before the API call. Omit `amount` for a full refund.',
   });
 
-/** Schema for the `refundCapture` request body. */
+/** Schema for the `createRefund` request body. */
 export const RefundRequestSchemaObject: BaseGuardian<RefundRequestSchema> =
   _refundRequestSchema;
 
@@ -40,7 +40,7 @@ export const RefundRequestSchemaObject: BaseGuardian<RefundRequestSchema> =
 export type RefundStatus = 'CANCELLED' | 'FAILED' | 'PENDING' | 'COMPLETED';
 
 /**
- * Type definition for `refundCapture`'s response body — PayPal's `refund`
+ * Type definition for `createRefund`'s response body — PayPal's `refund`
  * object.
  */
 export type RefundSchema = {
