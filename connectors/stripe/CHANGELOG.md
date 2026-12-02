@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/TundraSoft/tundra-connect/compare/stripe-v0.2.0...stripe-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **stripe:** add getPaymentIntent and deprecate retrievePaymentIntent ([e82d806](https://github.com/TundraSoft/tundra-connect/commit/e82d80612306c41a107fec1ca9954efee6e2fbeb))
+
+
+### Refactoring
+
+* share method names across payment connects ([d0dd964](https://github.com/TundraSoft/tundra-connect/commit/d0dd9649d51f6f899067de5a0888ecc533216c30))
+
 ## [0.2.0](https://github.com/TundraSoft/tundra-connect/compare/stripe-v0.1.2...stripe-v0.2.0) (2026-10-04)
 
 

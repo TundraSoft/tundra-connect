@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/TundraSoft/tundra-connect/compare/paypal-v0.2.0...paypal-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **paypal:** add createRefund and deprecate refundCapture ([831c0d4](https://github.com/TundraSoft/tundra-connect/commit/831c0d4639fb6ad896a58cf17931027847632644))
+
+
+### Refactoring
+
+* share method names across payment connects ([d0dd964](https://github.com/TundraSoft/tundra-connect/commit/d0dd9649d51f6f899067de5a0888ecc533216c30))
+
 ## [0.2.0](https://github.com/TundraSoft/tundra-connect/compare/paypal-v0.1.2...paypal-v0.2.0) (2026-10-04)
 
 
