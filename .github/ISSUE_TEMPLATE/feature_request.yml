@@ -33,6 +33,7 @@ body:
         - OpenMeteo
         - OpenExchange
         - OpenWeatherMap
+        - Paddle
         - PayPal
         - Polymarket
         - Pyth

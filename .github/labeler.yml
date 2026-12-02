@@ -81,6 +81,9 @@ documentation:
 'connector: openweathermap':
   - changed-files:
       - any-glob-to-any-file: connectors/openweathermap/**
+'connector: paddle':
+  - changed-files:
+      - any-glob-to-any-file: connectors/paddle/**
 'connector: paypal':
   - changed-files:
       - any-glob-to-any-file: connectors/paypal/**

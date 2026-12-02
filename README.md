@@ -19,7 +19,7 @@ package published to [JSR](https://jsr.io/@tundraconnect) under the
 `@tundraconnect` scope. Requests and responses are validated at runtime, and
 failures surface as one typed error class per vendor.
 
-- **Payments:** Stripe, PayPal, Razorpay, Dodo Payments
+- **Payments:** Stripe, PayPal, Razorpay, Dodo Payments, Paddle
 - **Object storage:** AWS S3 and S3-compatible stores (Cloudflare R2, MinIO,
   DigitalOcean Spaces), Google Cloud Storage, Azure Blob Storage
 - **Messaging and notifications:** Slack, Discord, Telegram, Twilio SMS and
@@ -74,6 +74,7 @@ CI-verified).
 - **[OpenMeteo](./connectors/open-meteo/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/open-meteo)](https://jsr.io/@tundraconnect/open-meteo) — Typed Open-Meteo weather client for Deno, Bun, Node.js, browsers and Cloudflare Workers: Forecast, Ensemble (every member), Previous Runs, Historical Forecast, Single Runs and archive APIs, with explicit model choice (GFS, HRRR, ECMWF IFS, ICON, ...) and any variable by name.
 - **[OpenExchange](./connectors/openexchange/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/openexchange)](https://jsr.io/@tundraconnect/openexchange) — Typed Open Exchange Rates client: latest and historical rates, time series, currency conversion, OHLC data and account usage.
 - **[OpenWeatherMap](./connectors/openweathermap/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/openweathermap)](https://jsr.io/@tundraconnect/openweathermap) — Typed OpenWeatherMap client: current weather and 5-day / 3-hour forecasts by city name or coordinates.
+- **[Paddle](./connectors/paddle/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/paddle)](https://jsr.io/@tundraconnect/paddle) — Typed Paddle Billing client: products, prices, discounts, customers, checkout transactions and invoices, subscription changes, cancel and pause, refunds, customer portal links, events, and Paddle-Signature webhook verification.
 - **[PayPal](./connectors/paypal/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/paypal)](https://jsr.io/@tundraconnect/paypal) — Typed PayPal client for Orders v2: create, fetch, capture and refund, with automatic OAuth2 tokens, idempotency keys and webhook verification.
 - **[Polymarket](./connectors/polymarket/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/polymarket)](https://jsr.io/@tundraconnect/polymarket) — Typed Polymarket client: Gamma market discovery, CLOB trading with secp256k1/EIP-712 order signing, Data API v2 positions, activity, tokens and resolutions, fee estimates, gasless split/merge/redeem, and WebSocket feeds for order books, your orders and PolyBolt reference prices and TWAPs.
 - **[Pyth](./connectors/pyth/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/pyth)](https://jsr.io/@tundraconnect/pyth) — Typed Pyth Pro (Pyth Lazer) price stream for Deno, Bun, Node.js, browsers and Cloudflare Workers: all redundant WebSocket endpoints at once, merged into one validated stream with per-endpoint health and gap detection.
@@ -113,6 +114,7 @@ dependencies. Check the connect's README for exactly which endpoints.
 | `twilio`                                          | `@tundraconnect/twilio`                     |
 | `@sendgrid/mail`                                  | `@tundraconnect/sendgrid`                   |
 | `razorpay`                                        | `@tundraconnect/razorpay`                   |
+| `@paddle/paddle-node-sdk`                         | `@tundraconnect/paddle`                     |
 | `algoliasearch`                                   | `@tundraconnect/algolia`                    |
 | `@upstash/redis`                                  | `@tundraconnect/upstash-redis`              |
 | `@polymarket/clob-client`                         | `@tundraconnect/polymarket`                 |

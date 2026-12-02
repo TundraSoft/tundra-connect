@@ -48,6 +48,7 @@ on:
           - connectors/open-meteo
           - connectors/openexchange
           - connectors/openweathermap
+          - connectors/paddle
           - connectors/paypal
           - connectors/polymarket
           - connectors/pyth

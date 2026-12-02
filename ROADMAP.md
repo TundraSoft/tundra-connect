@@ -15,7 +15,7 @@ if you'd like to champion one.
 
 <!-- workspace:shipped:start -->
 
-37 connects are implemented today:
+38 connects are implemented today:
 
 - **[Algolia](connectors/algolia/README.md)** — Typed Algolia Search client: search, save, fetch, delete and browse index records, and wait for indexing tasks to finish.
 - **[AviationWeather](connectors/aviationweather/README.md)** — Typed aviationweather.gov Data API client for Deno, Bun, Node.js and Cloudflare Workers: METAR and SPECI observations, TAFs and the bulk METAR cache, with raw report text and the exact remark T-group temperatures.
@@ -40,6 +40,7 @@ if you'd like to champion one.
 - **[OpenMeteo](connectors/open-meteo/README.md)** — Typed Open-Meteo weather client for Deno, Bun, Node.js, browsers and Cloudflare Workers: Forecast, Ensemble (every member), Previous Runs, Historical Forecast, Single Runs and archive APIs, with explicit model choice (GFS, HRRR, ECMWF IFS, ICON, ...) and any variable by name.
 - **[OpenExchange](connectors/openexchange/README.md)** — Typed Open Exchange Rates client: latest and historical rates, time series, currency conversion, OHLC data and account usage.
 - **[OpenWeatherMap](connectors/openweathermap/README.md)** — Typed OpenWeatherMap client: current weather and 5-day / 3-hour forecasts by city name or coordinates.
+- **[Paddle](connectors/paddle/README.md)** — Typed Paddle Billing client: products, prices, discounts, customers, checkout transactions and invoices, subscription changes, cancel and pause, refunds, customer portal links, events, and Paddle-Signature webhook verification.
 - **[PayPal](connectors/paypal/README.md)** — Typed PayPal client for Orders v2: create, fetch, capture and refund, with automatic OAuth2 tokens, idempotency keys and webhook verification.
 - **[Polymarket](connectors/polymarket/README.md)** — Typed Polymarket client: Gamma market discovery, CLOB trading with secp256k1/EIP-712 order signing, Data API v2 positions, activity, tokens and resolutions, fee estimates, gasless split/merge/redeem, and WebSocket feeds for order books, your orders and PolyBolt reference prices and TWAPs.
 - **[Pyth](connectors/pyth/README.md)** — Typed Pyth Pro (Pyth Lazer) price stream for Deno, Bun, Node.js, browsers and Cloudflare Workers: all redundant WebSocket endpoints at once, merged into one validated stream with per-endpoint health and gap detection.
@@ -73,7 +74,6 @@ Popular processors developers reach for when shipping an app fast:
 
 - **Lemon Squeezy** — merchant-of-record billing for indie SaaS (handles
   tax/VAT), minimal setup
-- **Paddle** — merchant-of-record billing, similar niche to Lemon Squeezy
 - **Skydo** — cross-border business payments; **blocked pending accessible
   API documentation or vendor access** (the current docs site requires
   login)

@@ -322,6 +322,18 @@
         }
       ]
     },
+    "connectors/paddle": {
+      "release-type": "node",
+      "component": "paddle",
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "deno.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
     "connectors/paypal": {
       "release-type": "node",
       "component": "paypal",
