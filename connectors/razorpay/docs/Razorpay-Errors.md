@@ -76,6 +76,19 @@ vendor's error detail object when present).
 into a message template or stored as context on any thrown error — even
 when the configured value fails validation.
 
+## Typed getters
+
+Besides `code` and `transient`, every `RazorpayError` has two typed getters, so you
+don't have to read untyped context:
+
+| Getter       | Type                  | Value                                                                                                                                          |
+| ------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendorCode` | `string \| undefined` | Razorpay's `error.code`, such as `BAD_REQUEST_ERROR` (the `vendorCode` context key). `undefined` when there was no vendor response or no code. |
+| `status`     | `number \| undefined` | The HTTP status, or `undefined` for a timeout, network failure or local validation.                                                            |
+
+Branch on `code`; use `vendorCode` for logging or a vendor-specific case.
+Every payment connect has the same two getters.
+
 ## Backing off after a 429
 
 A rate-limited request throws `RATE_LIMITED`. Two context values tell you what to
