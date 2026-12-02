@@ -1,6 +1,6 @@
 {
   "name": "@tundraconnect/cloudflare-email",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Typed Cloudflare Email Sending client: send transactional email with attachments, validated locally before the request is made.",
   "keywords": [
