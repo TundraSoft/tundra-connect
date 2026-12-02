@@ -11,65 +11,67 @@ import {
 } from '@tundraconnect/dodo-payments/schemas';
 ```
 
-| Export                                      | Used for                                     |
-| ------------------------------------------- | -------------------------------------------- |
-| `CreatePaymentRequestSchemaObject`          | `POST /payments` body.                       |
-| `CreatePaymentResponseSchemaObject`         | `POST /payments` result.                     |
-| `PaymentSchemaObject`                       | `GET /payments/{id}` record.                 |
-| `PaymentListItemSchemaObject`               | One entry of `GET /payments`.                |
-| `PaymentListSchemaObject`                   | A `GET /payments` page.                      |
-| `CreateRefundRequestSchemaObject`           | `POST /refunds` body.                        |
-| `RefundItemRequestSchemaObject`             | One `items` entry of a refund request.       |
-| `RefundSchemaObject`                        | A refund record.                             |
-| `RefundListItemSchemaObject`                | One entry of `GET /refunds`.                 |
-| `RefundListSchemaObject`                    | A `GET /refunds` page.                       |
-| `RefundStatusSchemaObject`                  | Refund status enum.                          |
-| `CreateSubscriptionRequestSchemaObject`     | `POST /subscriptions` body.                  |
-| `CreateSubscriptionResponseSchemaObject`    | `POST /subscriptions` result.                |
-| `SubscriptionSchemaObject`                  | A subscription record.                       |
-| `SubscriptionListSchemaObject`              | A `GET /subscriptions` page.                 |
-| `ProductCartItemSchemaObject`               | One product line.                            |
-| `BillingAddressSchemaObject`                | Billing address on a record.                 |
-| `BillingAddressRequestSchemaObject`         | Billing address in a request (strict).       |
-| `CustomerRequestSchemaObject`               | The `customer` field of a create request.    |
-| `CustomerDetailsSchemaObject`               | The embedded customer summary.               |
-| `CustomerSchemaObject`                      | A full customer record (`getCustomer`).      |
-| `CustomerPortalSessionSchemaObject`         | `createCustomerPortalSession` result.        |
-| `ChangePlanRequestSchemaObject`             | `POST /subscriptions/{id}/change-plan` body. |
-| `ChangePlanResponseSchemaObject`            | `changePlan` result.                         |
-| `ProrationBillingModeSchemaObject`          | Plan-change billing mode enum.               |
-| `CreateProductRequestSchemaObject`          | `POST /products` body.                       |
-| `UpdateProductRequestSchemaObject`          | `PATCH /products/{id}` body.                 |
-| `ProductSchemaObject`                       | A product record.                            |
-| `ProductListItemSchemaObject`               | One entry of `GET /products`.                |
-| `ProductListSchemaObject`                   | A `GET /products` page.                      |
-| `ProductPriceRequestSchemaObject`           | The price of a product being created.        |
-| `PriceSchemaObject`                         | Any price Dodo returns.                      |
-| `OneTimePriceSchemaObject`                  | A one-time price.                            |
-| `RecurringPriceSchemaObject`                | A recurring price.                           |
-| `UsageBasedPriceSchemaObject`               | A usage-based price (read-only).             |
-| `ProductMetadataSchemaObject`               | Product metadata.                            |
-| `CreateDiscountRequestSchemaObject`         | `POST /discounts` body.                      |
-| `UpdateDiscountRequestSchemaObject`         | `PATCH /discounts/{id}` body.                |
-| `DiscountCurrencyOptionRequestSchemaObject` | One `currency_options` entry of a request.   |
-| `DiscountSchemaObject`                      | A discount record.                           |
-| `DiscountCurrencyOptionSchemaObject`        | One `currency_options` entry of a record.    |
-| `DiscountListSchemaObject`                  | A `GET /discounts` page.                     |
-| `DiscountCustomerSchemaObject`              | One allow-list entry.                        |
-| `DiscountCustomerListSchemaObject`          | An allow-list page.                          |
-| `DiscountTypeSchemaObject`                  | Discount type enum.                          |
-| `DiscountCustomerEligibilitySchemaObject`   | Customer eligibility enum.                   |
-| `SubscriptionDiscountSchemaObject`          | A discount applied to a subscription.        |
-| `CreateAddonRequestSchemaObject`            | `POST /addons` body.                         |
-| `UpdateAddonRequestSchemaObject`            | `PATCH /addons/{id}` body.                   |
-| `AddonSchemaObject`                         | An add-on record.                            |
-| `AddonListSchemaObject`                     | A `GET /addons` page.                        |
-| `AddonCartItemSchemaObject`                 | One `{ addon_id, quantity }` add-on line.    |
-| `TaxCategorySchemaObject`                   | Product tax category enum.                   |
-| `IntentStatusSchemaObject`                  | Payment status enum.                         |
-| `SubscriptionStatusSchemaObject`            | Subscription status enum.                    |
-| `TimeIntervalSchemaObject`                  | Billing recurrence unit.                     |
-| `ErrorResponseSchemaObject`                 | The `{ code, message }` failure envelope.    |
+| Export                                      | Used for                                                                                                                                                                                                                          |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreatePaymentRequestSchemaObject`          | `POST /payments` body.                                                                                                                                                                                                            |
+| `CreatePaymentResponseSchemaObject`         | `POST /payments` result.                                                                                                                                                                                                          |
+| `PaymentSchemaObject`                       | `GET /payments/{id}` record, including `settlement_tax`, `disputes` and `product_cart`.                                                                                                                                           |
+| `PaymentListItemSchemaObject`               | One entry of `GET /payments`, including the latest `dispute_status`.                                                                                                                                                              |
+| `PaymentProductCartItemSchemaObject`        | One `product_cart` line of a payment: `product_id`, `quantity`.                                                                                                                                                                   |
+| `DisputeSchemaObject`                       | One entry of a payment's `disputes`. `dispute_status` and `dispute_stage` are plain strings, so a value Dodo adds later doesn't fail the fetch: compare against `DISPUTE_STATUSES`, `DISPUTE_STAGES` and `OPEN_DISPUTE_STATUSES`. |
+| `PaymentListSchemaObject`                   | A `GET /payments` page.                                                                                                                                                                                                           |
+| `CreateRefundRequestSchemaObject`           | `POST /refunds` body.                                                                                                                                                                                                             |
+| `RefundItemRequestSchemaObject`             | One `items` entry of a refund request.                                                                                                                                                                                            |
+| `RefundSchemaObject`                        | A refund record.                                                                                                                                                                                                                  |
+| `RefundListItemSchemaObject`                | One entry of `GET /refunds`.                                                                                                                                                                                                      |
+| `RefundListSchemaObject`                    | A `GET /refunds` page.                                                                                                                                                                                                            |
+| `RefundStatusSchemaObject`                  | Refund status enum.                                                                                                                                                                                                               |
+| `CreateSubscriptionRequestSchemaObject`     | `POST /subscriptions` body.                                                                                                                                                                                                       |
+| `CreateSubscriptionResponseSchemaObject`    | `POST /subscriptions` result.                                                                                                                                                                                                     |
+| `SubscriptionSchemaObject`                  | A subscription record.                                                                                                                                                                                                            |
+| `SubscriptionListSchemaObject`              | A `GET /subscriptions` page.                                                                                                                                                                                                      |
+| `ProductCartItemSchemaObject`               | One product line.                                                                                                                                                                                                                 |
+| `BillingAddressSchemaObject`                | Billing address on a record.                                                                                                                                                                                                      |
+| `BillingAddressRequestSchemaObject`         | Billing address in a request (strict).                                                                                                                                                                                            |
+| `CustomerRequestSchemaObject`               | The `customer` field of a create request.                                                                                                                                                                                         |
+| `CustomerDetailsSchemaObject`               | The embedded customer summary.                                                                                                                                                                                                    |
+| `CustomerSchemaObject`                      | A full customer record (`getCustomer`).                                                                                                                                                                                           |
+| `CustomerPortalSessionSchemaObject`         | `createCustomerPortalSession` result.                                                                                                                                                                                             |
+| `ChangePlanRequestSchemaObject`             | `POST /subscriptions/{id}/change-plan` body.                                                                                                                                                                                      |
+| `ChangePlanResponseSchemaObject`            | `changePlan` result.                                                                                                                                                                                                              |
+| `ProrationBillingModeSchemaObject`          | Plan-change billing mode enum.                                                                                                                                                                                                    |
+| `CreateProductRequestSchemaObject`          | `POST /products` body.                                                                                                                                                                                                            |
+| `UpdateProductRequestSchemaObject`          | `PATCH /products/{id}` body.                                                                                                                                                                                                      |
+| `ProductSchemaObject`                       | A product record.                                                                                                                                                                                                                 |
+| `ProductListItemSchemaObject`               | One entry of `GET /products`.                                                                                                                                                                                                     |
+| `ProductListSchemaObject`                   | A `GET /products` page.                                                                                                                                                                                                           |
+| `ProductPriceRequestSchemaObject`           | The price of a product being created.                                                                                                                                                                                             |
+| `PriceSchemaObject`                         | Any price Dodo returns.                                                                                                                                                                                                           |
+| `OneTimePriceSchemaObject`                  | A one-time price.                                                                                                                                                                                                                 |
+| `RecurringPriceSchemaObject`                | A recurring price.                                                                                                                                                                                                                |
+| `UsageBasedPriceSchemaObject`               | A usage-based price (read-only).                                                                                                                                                                                                  |
+| `ProductMetadataSchemaObject`               | Product metadata.                                                                                                                                                                                                                 |
+| `CreateDiscountRequestSchemaObject`         | `POST /discounts` body.                                                                                                                                                                                                           |
+| `UpdateDiscountRequestSchemaObject`         | `PATCH /discounts/{id}` body.                                                                                                                                                                                                     |
+| `DiscountCurrencyOptionRequestSchemaObject` | One `currency_options` entry of a request.                                                                                                                                                                                        |
+| `DiscountSchemaObject`                      | A discount record.                                                                                                                                                                                                                |
+| `DiscountCurrencyOptionSchemaObject`        | One `currency_options` entry of a record.                                                                                                                                                                                         |
+| `DiscountListSchemaObject`                  | A `GET /discounts` page.                                                                                                                                                                                                          |
+| `DiscountCustomerSchemaObject`              | One allow-list entry.                                                                                                                                                                                                             |
+| `DiscountCustomerListSchemaObject`          | An allow-list page.                                                                                                                                                                                                               |
+| `DiscountTypeSchemaObject`                  | Discount type enum.                                                                                                                                                                                                               |
+| `DiscountCustomerEligibilitySchemaObject`   | Customer eligibility enum.                                                                                                                                                                                                        |
+| `SubscriptionDiscountSchemaObject`          | A discount applied to a subscription.                                                                                                                                                                                             |
+| `CreateAddonRequestSchemaObject`            | `POST /addons` body.                                                                                                                                                                                                              |
+| `UpdateAddonRequestSchemaObject`            | `PATCH /addons/{id}` body.                                                                                                                                                                                                        |
+| `AddonSchemaObject`                         | An add-on record.                                                                                                                                                                                                                 |
+| `AddonListSchemaObject`                     | A `GET /addons` page.                                                                                                                                                                                                             |
+| `AddonCartItemSchemaObject`                 | One `{ addon_id, quantity }` add-on line.                                                                                                                                                                                         |
+| `TaxCategorySchemaObject`                   | Product tax category enum.                                                                                                                                                                                                        |
+| `IntentStatusSchemaObject`                  | Payment status enum.                                                                                                                                                                                                              |
+| `SubscriptionStatusSchemaObject`            | Subscription status enum.                                                                                                                                                                                                         |
+| `TimeIntervalSchemaObject`                  | Billing recurrence unit.                                                                                                                                                                                                          |
+| `ErrorResponseSchemaObject`                 | The `{ code, message }` failure envelope.                                                                                                                                                                                         |
 
 Constants: `INTENT_STATUSES`, `SUBSCRIPTION_STATUSES`, `TIME_INTERVALS`,
 `TAX_CATEGORIES`, `PRORATION_BILLING_MODES`, `PLAN_CHANGE_EFFECTIVE_AT`,

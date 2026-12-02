@@ -1186,6 +1186,35 @@ export class DodoPayments extends RESTler<DodoPaymentsOptions> {
   }
 
   /**
+   * Walk every add-on, fetching each page in turn — the auto-paging
+   * counterpart to {@link listAddons}, with the same paging and
+   * termination rules as {@link listAllPayments}.
+   *
+   * @throws {DodoPaymentsError} The same codes as {@link listAddons},
+   * raised from whichever page fails.
+   * @throws {DodoPaymentsError} `TIMEOUT` or `NETWORK_ERROR` (both transient) when
+   * no response arrives in time or the request fails before one.
+   *
+   * @example
+   * ```typescript
+   * for await (const addon of client.listAllAddons()) {
+   *   console.log(addon.id, addon.name);
+   * }
+   * ```
+   */
+  public async *listAllAddons(
+    options: Omit<ListAddonsOptions, 'pageNumber'> & { maxPages?: number } = {},
+  ): AsyncGenerator<AddonSchema, void, unknown> {
+    const { maxPages = DEFAULT_MAX_PAGES, ...filters } = options;
+    yield* this.__paginate(
+      (pageNumber, pageSize) =>
+        this.listAddons({ ...filters, pageNumber, pageSize }),
+      filters.pageSize,
+      maxPages,
+    );
+  }
+
+  /**
    * Update an add-on — `PATCH /addons/{id}`. A partial update: omitted
    * fields are left as they are, and `image_id: null` removes the image.
    *

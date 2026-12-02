@@ -1525,6 +1525,26 @@ describe('DodoPayments — add-ons', () => {
     asserts.assertEquals(new URL(c.request!.url).search, '');
   });
 
+  it('walks every add-on page, keeping the page size', async () => {
+    const c = new PagingMockDodo({ auth: AUTH });
+    c.setPages([
+      { items: [ADDON, { ...ADDON, id: 'adn_2' }] },
+      { items: [{ ...ADDON, id: 'adn_3' }] },
+      { items: [] },
+    ]);
+    const all = await Array.fromAsync(c.listAllAddons({ pageSize: 2 }));
+    asserts.assertEquals(all.map((a) => a.id), ['adn_1', 'adn_2', 'adn_3']);
+    const pages = c.urls.map((u) => new URL(u));
+    asserts.assert(pages.every((u) => u.pathname === '/addons'));
+    asserts.assert(
+      pages.every((u) => u.searchParams.get('page_size') === '2'),
+    );
+    asserts.assertEquals(
+      pages.map((u) => u.searchParams.get('page_number')),
+      [null, '1', '2'],
+    );
+  });
+
   it('reports a malformed add-on in a page as RESPONSE_ERROR', async () => {
     const c = client({ items: [{ id: 'adn_1' }] });
     const err = await asserts.assertRejects(

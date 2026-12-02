@@ -67,4 +67,27 @@ describe('PayPal.errors.Base', () => {
       ['NETWORK_ERROR', 'RATE_LIMITED', 'SERVICE_UNAVAILABLE', 'TIMEOUT'],
     );
   });
+
+  it('exposes the vendor code and HTTP status as typed getters', () => {
+    const specific = new PayPalError('UNKNOWN_ERROR', {
+      status: 422,
+      vendorName: 'UNPROCESSABLE_ENTITY',
+      issue: 'INSTRUMENT_DECLINED',
+    });
+    asserts.assertEquals(specific.vendorCode, 'INSTRUMENT_DECLINED');
+    asserts.assertEquals(specific.status, 422);
+
+    const general = new PayPalError('UNKNOWN_ERROR', {
+      status: 400,
+      vendorName: 'INVALID_REQUEST',
+    });
+    asserts.assertEquals(general.vendorCode, 'INVALID_REQUEST');
+
+    const none = new PayPalError('UNKNOWN_ERROR', {
+      issue: '<issue unavailable>',
+      status: '<status unavailable>',
+    });
+    asserts.assertEquals(none.vendorCode, undefined);
+    asserts.assertEquals(none.status, undefined);
+  });
 });

@@ -65,6 +65,19 @@ Classification is by HTTP status. Paddle's own error is kept in the context:
 | 5xx           | `SERVICE_UNAVAILABLE` |
 | anything else | `UNKNOWN_ERROR`       |
 
+## Typed getters
+
+Besides `code` and `transient`, every `PaddleError` has two typed getters, so you
+don't have to read untyped context:
+
+| Getter       | Type                  | Value                                                                                                                                      |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vendorCode` | `string \| undefined` | Paddle's `error.code`, such as `entity_archived` (the `vendorCode` context key). `undefined` when there was no vendor response or no code. |
+| `status`     | `number \| undefined` | The HTTP status, or `undefined` for a timeout, network failure or local validation.                                                        |
+
+Branch on `code`; use `vendorCode` for logging or a vendor-specific case.
+Every payment connect has the same two getters.
+
 ## Rate limits
 
 Paddle allows 240 requests a minute per IP and blocks the IP for 60 seconds

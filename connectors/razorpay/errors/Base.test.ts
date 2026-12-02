@@ -63,4 +63,25 @@ describe('Razorpay.errors.Base', () => {
       ],
     );
   });
+
+  it('exposes the vendor code and HTTP status as typed getters', () => {
+    const error = new RazorpayError('UNKNOWN_ERROR', {
+      status: 409,
+      vendorCode: 'vendor_specific_code',
+    });
+    asserts.assertEquals(error.vendorCode, 'vendor_specific_code');
+    asserts.assertEquals(error.status, 409);
+
+    const local = new RazorpayError('UNKNOWN_ERROR');
+    asserts.assertEquals(local.vendorCode, undefined);
+    asserts.assertEquals(local.status, undefined);
+
+    // The constructor's filler for a missing template value is not a code.
+    const filler = new RazorpayError('UNKNOWN_ERROR', {
+      vendorCode: '<vendorCode unavailable>',
+      status: '<status unavailable>',
+    });
+    asserts.assertEquals(filler.vendorCode, undefined);
+    asserts.assertEquals(filler.status, undefined);
+  });
 });
