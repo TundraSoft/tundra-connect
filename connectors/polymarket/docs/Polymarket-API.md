@@ -243,10 +243,13 @@ market's `feeSchedule`.
 #### Polymarket Protocol V2 markets (ExchangeV3)
 
 Gamma lists two kinds of market side by side, told apart by
-`market.version`: `"v1"` (ConditionalTokens — every older market, and
-still the BTC/ETH up/down series as of 2026-11-10) and `"v2"` (Polymarket
-Protocol V2, rolled out from October 2026; an unfiltered `getMarkets()`
-leaves them out — pass `version: 'v2'`, or look one up by `conditionIds`).
+`market.version`: `"v1"` (ConditionalTokens, every market created before
+the migration below) and `"v2"` (Polymarket Protocol V2, rolled out from
+October 2026, and every new up/down window, BTC and ETH included, as of
+2026-12-03). An unfiltered `getMarkets()` returns both; pass `version` to
+list only one kind. Gamma left `"v2"` markets out of unfiltered listings
+at first, so don't rely on either default: filter, or read
+`market.version`.
 
 Polymarket's
 [migration schedule](https://docs.polymarket.com/migrate/polymarket-v2/overview)
