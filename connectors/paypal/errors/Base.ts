@@ -6,6 +6,17 @@ import {
 } from './PayPalErrorCodes.ts';
 
 /** Metadata supplied with a {@link PayPalError}. */
+/**
+ * A context value as a string, or `undefined`: skips non-strings, empty
+ * strings, and the `<key unavailable>` placeholder the constructor fills in
+ * for a message template's missing value.
+ */
+const readContextString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' &&
+    !/^<\w+ unavailable>$/.test(value)
+    ? value
+    : undefined;
+
 export type PayPalErrorMetadata = {
   vendor: string;
   originalCode?: PayPalErrorCode;
@@ -38,6 +49,26 @@ export class PayPalError<
    * a misconfiguration.
    */
   public readonly transient: boolean;
+
+  /**
+   * The vendor's own error code: PayPal's most specific code: the first `details[].issue` (e.g. `INSTRUMENT_DECLINED`), else the error `name` (e.g. `UNPROCESSABLE_ENTITY`). `undefined` when the error didn't
+   * come from a vendor response (a timeout, local validation) or the
+   * response carried no code. Prefer {@link code} for branching; this is
+   * for logging and vendor-specific handling.
+   */
+  get vendorCode(): string | undefined {
+    return readContextString(this.getContextValue('issue' as keyof M)) ??
+      readContextString(this.getContextValue('vendorName' as keyof M));
+  }
+
+  /**
+   * The HTTP status of the response behind this error, or `undefined` when
+   * there was no response (a timeout, a network failure, local validation).
+   */
+  get status(): number | undefined {
+    const value = this.getContextValue('status' as keyof M);
+    return typeof value === 'number' ? value : undefined;
+  }
 
   /** Formats every message as `[PayPal] <timestamp>: <message>`. */
   protected override get _messageTemplate(): string {

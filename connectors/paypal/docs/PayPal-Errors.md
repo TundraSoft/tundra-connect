@@ -97,6 +97,19 @@ Use `getContextValue()` to read diagnostic metadata (`status`, `body`,
 placed into any error's context, including on a `TOKEN_EXCHANGE_FAILED` —
 only its absence/emptiness is ever reported.
 
+## Typed getters
+
+Besides `code` and `transient`, every `PayPalError` has two typed getters, so you
+don't have to read untyped context:
+
+| Getter       | Type                  | Value                                                                                                                                                                                                                       |
+| ------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendorCode` | `string \| undefined` | the first `details[].issue`, such as `INSTRUMENT_DECLINED`, or else the error `name`, such as `UNPROCESSABLE_ENTITY` (the `issue` and `vendorName` context keys). `undefined` when there was no vendor response or no code. |
+| `status`     | `number \| undefined` | The HTTP status, or `undefined` for a timeout, network failure or local validation.                                                                                                                                         |
+
+Branch on `code`; use `vendorCode` for logging or a vendor-specific case.
+Every payment connect has the same two getters.
+
 ## Backing off after a 429
 
 A rate-limited request throws `RATE_LIMITED`. Two context values tell you what to
