@@ -28,4 +28,5 @@ export * from './ConversationsList.ts';
 export * from './ConversationsHistory.ts';
 export * from './User.ts';
 export * from './UserInfo.ts';
+export * from './WebhookMessage.ts';
 export * from './Error.ts';

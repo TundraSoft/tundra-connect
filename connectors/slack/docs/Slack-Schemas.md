@@ -22,14 +22,17 @@ console.log(typedRequest.channel);
 
 ## Request Schemas
 
-| Schema                                   | Purpose                                       |
-| ---------------------------------------- | --------------------------------------------- |
-| `PostMessageRequestSchemaObject`         | Body for `POST /chat.postMessage`             |
-| `UpdateMessageRequestSchemaObject`       | Body for `POST /chat.update`                  |
-| `DeleteMessageRequestSchemaObject`       | Body for `POST /chat.delete`                  |
-| `ListConversationsRequestSchemaObject`   | Query params for `GET /conversations.list`    |
-| `ConversationHistoryRequestSchemaObject` | Query params for `GET /conversations.history` |
-| `GetUserInfoRequestSchemaObject`         | Query params for `GET /users.info`            |
+| Schema                                   | Purpose                                                                                                                                       |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PostMessageRequestSchemaObject`         | Body for `POST /chat.postMessage`                                                                                                             |
+| `UpdateMessageRequestSchemaObject`       | Body for `POST /chat.update`                                                                                                                  |
+| `DeleteMessageRequestSchemaObject`       | Body for `POST /chat.delete`                                                                                                                  |
+| `ListConversationsRequestSchemaObject`   | Query params for `GET /conversations.list`                                                                                                    |
+| `ConversationHistoryRequestSchemaObject` | Query params for `GET /conversations.history`                                                                                                 |
+| `GetUserInfoRequestSchemaObject`         | Query params for `GET /users.info`                                                                                                            |
+| `WebhookMessageRequestSchemaObject`      | Body for an Incoming Webhook (`sendWebhookMessage`); at least one of `text`, `blocks`, `attachments`, and no `channel`/`username`/icon fields |
+| `SlackBlockSchemaObject`                 | One Block Kit block: a string `type`, everything else passed through                                                                          |
+| `SlackAttachmentSchemaObject`            | One legacy attachment: any JSON object                                                                                                        |
 
 ## Response Schemas
 

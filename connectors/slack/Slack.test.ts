@@ -601,6 +601,181 @@ function hexToB64(hex: string): string {
   return btoa(bin);
 }
 
+describe('Slack — Incoming Webhook mode', () => {
+  const URL_ =
+    'https://hooks.slack.com/services/T0001ABC/B0002DEF/s3cr3tS3cr3t';
+  const webhook = () => new MockSlack({ webhookUrl: URL_ });
+
+  it('reports its mode and posts to the webhook URL with no Authorization', async () => {
+    const c = webhook();
+    asserts.assertEquals(c.mode, 'webhook');
+    c.setResponse('ok', 200, { 'content-type': 'text/html' });
+    const result = await c.sendWebhookMessage({
+      text: 'Deploy succeeded',
+      blocks: [{ type: 'section', text: { type: 'mrkdwn', text: '*ok*' } }],
+      thread_ts: '1700000000.000100',
+    });
+    asserts.assertEquals(result, undefined);
+    asserts.assertEquals(c.request?.url, URL_);
+    asserts.assertEquals(c.request?.method, 'POST');
+    const headers = new Headers(c.request?.headers);
+    asserts.assertEquals(headers.get('authorization'), null);
+    asserts.assertEquals(JSON.parse(String(c.request?.body)), {
+      text: 'Deploy succeeded',
+      blocks: [{ type: 'section', text: { type: 'mrkdwn', text: '*ok*' } }],
+      thread_ts: '1700000000.000100',
+    });
+  });
+
+  it('accepts blocks or attachments without text', async () => {
+    const c = webhook();
+    c.setResponse('ok', 200, { 'content-type': 'text/plain' });
+    await c.sendWebhookMessage({ blocks: [{ type: 'divider' }] });
+    await c.sendWebhookMessage({ attachments: [{ color: '#36a64f' }] });
+  });
+
+  it('rejects a bad webhook URL without echoing it', () => {
+    for (
+      const bad of [
+        'https://evil.example.com/services/T1/B1/secret',
+        'http://hooks.slack.com/services/T1/B1/secret',
+        'https://hooks.slack.com.evil.com/services/T1/B1/secret',
+        'https://hooks.slack.com/services/T1/B1/secret?x=1',
+        'https://hooks.slack.com/workflows/T1/A1/123/secret',
+        '',
+      ]
+    ) {
+      const err = asserts.assertThrows(
+        () => new MockSlack({ webhookUrl: bad }),
+        SlackError,
+      );
+      asserts.assertEquals(err.code, 'CONFIG_INVALID_WEBHOOK_URL');
+      if (bad) asserts.assertEquals(err.message.includes('secret'), false);
+    }
+  });
+
+  it('refuses both a token and a webhook URL', () => {
+    const err = asserts.assertThrows(
+      () =>
+        new MockSlack({
+          webhookUrl: URL_,
+          auth: { type: 'BEARER', token: 'xoxb-1' },
+        } as never),
+      SlackError,
+    );
+    asserts.assertEquals(err.code, 'CONFIG_AMBIGUOUS_CREDENTIALS');
+  });
+
+  it('ignores a baseURL in webhook mode, so the secret stays on hooks.slack.com', async () => {
+    const c = new MockSlack(
+      { webhookUrl: URL_, baseURL: 'https://evil.example.com' } as never,
+    );
+    c.setResponse('ok', 200, { 'content-type': 'text/plain' });
+    await c.sendWebhookMessage({ text: 'hi' });
+    asserts.assertEquals(c.request?.url, URL_);
+  });
+
+  it('keeps the two modes apart', async () => {
+    const c = webhook();
+    const err = await asserts.assertRejects(
+      () => c.postMessage({ channel: 'C1', text: 'hi' }),
+      SlackError,
+    );
+    asserts.assertEquals(err.code, 'MODE_MISMATCH');
+    const bot = new MockSlack({ auth: { type: 'BEARER', token: 'xoxb-1' } });
+    asserts.assertEquals(bot.mode, 'bot');
+    const err2 = await asserts.assertRejects(
+      () => bot.sendWebhookMessage({ text: 'hi' }),
+      SlackError,
+    );
+    asserts.assertEquals(err2.code, 'MODE_MISMATCH');
+  });
+
+  it('validates the message locally', async () => {
+    const c = webhook();
+    c.setResponse('ok', 200, { 'content-type': 'text/plain' });
+    for (
+      const bad of [
+        {},
+        { text: '   ' },
+        { text: 'hi', channel: '#general' },
+        { text: 'hi', username: 'bot' },
+        { blocks: [{ text: 'no type' }] },
+        { blocks: Array.from({ length: 51 }, () => ({ type: 'divider' })) },
+      ]
+    ) {
+      const err = await asserts.assertRejects(
+        () => c.sendWebhookMessage(bad as never),
+        SlackError,
+      );
+      asserts.assertEquals(err.code, 'INVALID_REQUEST');
+    }
+    asserts.assertEquals(c.request, undefined);
+  });
+
+  it('maps Slack plain-text webhook errors', async () => {
+    const cases: [number, string, string][] = [
+      [400, 'invalid_payload', 'INVALID_REQUEST'],
+      [400, 'no_text', 'INVALID_REQUEST'],
+      [403, 'action_prohibited', 'FORBIDDEN'],
+      [403, 'posting_to_general_channel_denied', 'FORBIDDEN'],
+      [404, 'no_service', 'NOT_FOUND'],
+      [404, 'channel_not_found', 'NOT_FOUND'],
+      [410, 'channel_is_archived', 'INVALID_REQUEST'],
+      [403, 'invalid_token', 'AUTH_FAILED'],
+      [400, 'something_new', 'INVALID_REQUEST'],
+      [418, 'something_new', 'UNKNOWN_ERROR'],
+    ];
+    for (const [status, body, code] of cases) {
+      const c = webhook();
+      c.setResponse(body, status, { 'content-type': 'text/plain' });
+      const err = await asserts.assertRejects(
+        () => c.sendWebhookMessage({ text: 'hi' }),
+        SlackError,
+      );
+      asserts.assertEquals(err.code, code, `${status} ${body}`);
+      asserts.assertEquals(err.getContextValue('vendorError'), body);
+      asserts.assertEquals(err.getContextValue('status'), status);
+      asserts.assertEquals(JSON.stringify(err).includes('s3cr3t'), false);
+    }
+  });
+
+  it('drops a non-Slack error body, and maps 429 and 5xx', async () => {
+    const c = webhook();
+    c.setResponse('<html>Forbidden</html>', 403, {
+      'content-type': 'text/html',
+    });
+    const html = await asserts.assertRejects(
+      () => c.sendWebhookMessage({ text: 'hi' }),
+      SlackError,
+    );
+    asserts.assertEquals(html.code, 'FORBIDDEN');
+    asserts.assertEquals(
+      String(html.getContextValue('vendorError')).includes('<html>'),
+      false,
+    );
+
+    c.setResponse('rate_limited', 429, {
+      'content-type': 'text/plain',
+      'retry-after': '7',
+    });
+    const limited = await asserts.assertRejects(
+      () => c.sendWebhookMessage({ text: 'hi' }),
+      SlackError,
+    );
+    asserts.assertEquals(limited.code, 'RATE_LIMITED');
+    asserts.assertEquals(limited.getContextValue('retryAfterSeconds'), 7);
+    asserts.assertEquals(limited.transient, true);
+
+    c.setResponse('rollup_error', 500, { 'content-type': 'text/plain' });
+    const down = await asserts.assertRejects(
+      () => c.sendWebhookMessage({ text: 'hi' }),
+      SlackError,
+    );
+    asserts.assertEquals(down.code, 'SERVICE_UNAVAILABLE');
+  });
+});
+
 describe('Slack — verifyWebhook', () => {
   const SECRET = 'slack_signing_secret';
   const NOW_MS = 1_700_000_000_000;

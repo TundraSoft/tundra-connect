@@ -29,8 +29,13 @@
 // Export main client class
 export {
   Slack,
+  SLACK_WEBHOOK_ORIGIN,
+  SLACK_WEBHOOK_URL_PATTERN,
   type SlackAuth,
+  type SlackBotOptions,
+  type SlackInternalOptions,
   type SlackOptions,
+  type SlackWebhookOptions,
   type VerifyWebhookOptions,
   type WebhookHeadersLike,
 } from './Slack.ts';
