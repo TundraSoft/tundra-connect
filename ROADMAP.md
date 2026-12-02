@@ -15,7 +15,7 @@ if you'd like to champion one.
 
 <!-- workspace:shipped:start -->
 
-38 connects are implemented today:
+39 connects are implemented today:
 
 - **[Affonso](connectors/affonso/README.md)** — Typed Affonso affiliate-marketing API client: manage affiliates, referrals, commissions, bonuses, payouts and coupons, track clicks, signups and conversions server-side, sign affiliates into the portal, and verify webhook signatures.
 - **[Algolia](connectors/algolia/README.md)** — Typed Algolia Search client: search, save, fetch, delete and browse index records, and wait for indexing tasks to finish.
