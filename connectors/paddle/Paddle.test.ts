@@ -1028,6 +1028,44 @@ describe('Paddle — Dodo-parity methods', () => {
     asserts.assertEquals(c.json, { status: 'active' });
   });
 
+  it('archives and unarchives a discount', async () => {
+    const c = client(one({ ...DISCOUNT, status: 'archived' }));
+    const archived = await c.archiveDiscount('dsc_01');
+    asserts.assertEquals(archived.status, 'archived');
+    asserts.assertEquals(c.request.method, 'PATCH');
+    asserts.assertEquals(
+      new URL(c.request.url).pathname,
+      '/discounts/dsc_01',
+    );
+    asserts.assertEquals(c.json, { status: 'archived' });
+    c.setResponse(one(DISCOUNT));
+    await c.unarchiveDiscount('dsc_01');
+    asserts.assertEquals(c.json, { status: 'active' });
+  });
+
+  it('finds products by custom_data', async () => {
+    const pro = { ...PRODUCT, custom_data: { plan_code: 'pro', seats: 5 } };
+    const other = { ...PRODUCT, id: 'pro_02', custom_data: null };
+    const c = client(page([pro, other]));
+    const found = await c.findProductsByCustomData({ plan_code: 'pro' });
+    asserts.assertEquals(found.map((p) => p.id), ['pro_01']);
+    asserts.assertEquals(c.query.get('status'), 'active');
+
+    await c.findProductsByCustomData({ plan_code: 'pro' }, {
+      includeArchived: true,
+    });
+    asserts.assertEquals(c.query.get('status'), 'active,archived');
+
+    // Values compare strictly.
+    asserts.assertEquals(await c.findProductsByCustomData({ seats: '5' }), []);
+
+    const empty = await asserts.assertRejects(
+      () => c.findProductsByCustomData({}),
+      PaddleError,
+    );
+    asserts.assertEquals(empty.code, 'REQUEST_VALIDATION_ERROR');
+  });
+
   it('finds a discount by code, or throws NOT_FOUND', async () => {
     const c = client(page([DISCOUNT]));
     const discount = await c.getDiscountByCode(' LAUNCH20 ');

@@ -41,6 +41,7 @@ import {
   CreateProductRequestSchemaObject,
   type CreateTransactionRequestSchema,
   CreateTransactionRequestSchemaObject,
+  type CustomDataSchema,
   type CustomerPortalSessionSchema,
   CustomerPortalSessionSchemaObject,
   type CustomerSchema,
@@ -201,6 +202,16 @@ export type ListProductsOptions = ListOptions & {
   taxCategory?: string[];
   type?: CatalogTypeSchema;
 };
+
+/** Options for {@link Paddle.findProductsByCustomData}. */
+export type FindProductsByCustomDataOptions =
+  & Omit<ListProductsOptions, 'after' | 'status'>
+  & {
+    /** Also search archived products. Default `false`: active only. */
+    includeArchived?: boolean;
+    /** Stop after this many pages. Default 1000. */
+    maxPages?: number;
+  };
 
 /** Filters for {@link Paddle.listPrices}. */
 export type ListPricesOptions = ListOptions & {
@@ -524,6 +535,57 @@ export class Paddle extends RESTler<PaddleOptions> {
       (after) => this.listProducts({ ...options, after }),
       options.maxPages,
     );
+  }
+
+  /**
+   * Find the products whose `custom_data` holds every entry of `match`.
+   *
+   * Paddle cannot filter by `custom_data`, so this walks the product list
+   * and compares locally, one request per page. Values compare strictly
+   * (`{ seats: 5 }` does not match `{ seats: '5' }`), and only top-level
+   * keys are compared, so match on primitive values.
+   *
+   * The Dodo Payments connect calls this `findProductsByMetadata`; Paddle
+   * calls the field `custom_data`.
+   *
+   * @returns Every match. An empty array means none.
+   *
+   * @throws {PaddleError} `REQUEST_VALIDATION_ERROR` for an empty `match`,
+   * which would match every product; otherwise as {@link listAllProducts}.
+   *
+   * @example
+   * ```typescript
+   * const [existing] = await paddle.findProductsByCustomData(
+   *   { plan_code: 'pro_monthly' },
+   *   { includeArchived: true },
+   * );
+   * if (!existing) {
+   *   // create it
+   * }
+   * ```
+   */
+  public async findProductsByCustomData(
+    match: CustomDataSchema,
+    options: FindProductsByCustomDataOptions = {},
+  ): Promise<ProductSchema[]> {
+    const entries = Object.entries(match ?? {});
+    if (entries.length === 0) {
+      throw new PaddleError('REQUEST_VALIDATION_ERROR', {
+        reason: '`match` must have at least one custom_data entry',
+      });
+    }
+    const { includeArchived = false, ...filters } = options;
+    const status: EntityStatusSchema[] = includeArchived
+      ? ['active', 'archived']
+      : ['active'];
+    const found: ProductSchema[] = [];
+    for await (const product of this.listAllProducts({ ...filters, status })) {
+      const data = product.custom_data ?? {};
+      if (entries.every(([key, value]) => data[key] === value)) {
+        found.push(product);
+      }
+    }
+    return found;
   }
 
   /**
@@ -860,6 +922,38 @@ export class Paddle extends RESTler<PaddleOptions> {
       },
       DiscountSchemaObject,
     );
+  }
+
+  /**
+   * Archive a discount — `PATCH /discounts/{discount_id}` with
+   * `status: 'archived'`. The code stops working at checkout. Paddle never
+   * deletes discounts, so unlike Dodo's `deleteDiscount` this can be
+   * undone with {@link unarchiveDiscount}.
+   *
+   * @throws {PaddleError} as {@link updateDiscount}.
+   *
+   * @example
+   * ```typescript
+   * await paddle.archiveDiscount('dsc_01');
+   * ```
+   */
+  public async archiveDiscount(discountId: string): Promise<DiscountSchema> {
+    return await this.updateDiscount(discountId, { status: 'archived' });
+  }
+
+  /**
+   * Restore an archived discount — `PATCH /discounts/{discount_id}` with
+   * `status: 'active'`.
+   *
+   * @throws {PaddleError} as {@link updateDiscount}.
+   *
+   * @example
+   * ```typescript
+   * await paddle.unarchiveDiscount('dsc_01');
+   * ```
+   */
+  public async unarchiveDiscount(discountId: string): Promise<DiscountSchema> {
+    return await this.updateDiscount(discountId, { status: 'active' });
   }
 
   // ── Customers and addresses ─────────────────────────────────────────────

@@ -43,6 +43,7 @@ export {
   DEFAULT_MAX_PAGES,
   DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
   type DocumentOptions,
+  type FindProductsByCustomDataOptions,
   type GetTransactionOptions,
   type ListAddressesOptions,
   type ListAdjustmentsOptions,

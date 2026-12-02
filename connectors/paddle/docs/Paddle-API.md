@@ -97,6 +97,13 @@ product.
 
 Filters: `id`, `status`, `taxCategory`, `type`.
 
+### `findProductsByCustomData(match, options?)`
+
+Every product whose `custom_data` holds every entry of `match`, compared
+strictly on top-level keys. Paddle can't filter on `custom_data`, so this
+walks the product list: one request per page. Active products only unless
+`includeArchived: true`. An empty `match` is a `REQUEST_VALIDATION_ERROR`.
+
 ### `createPrice(request)` / `getPrice(id)` / `updatePrice(id, request)`
 
 `POST /prices`, `GET /prices/{id}`, `PATCH /prices/{id}`. Omit
@@ -113,6 +120,11 @@ Filters: `id`, `productId`, `status`, `recurring`, `type`.
 
 `flat` and `flat_per_seat` discounts need a `currency_code`. Codes are 1 to
 32 letters or digits; Paddle generates one when `code` is omitted.
+
+### `archiveDiscount(id)` / `unarchiveDiscount(id)`
+
+`updateDiscount` with `status: 'archived'` or `'active'`. An archived code
+stops working at checkout. Paddle never deletes a discount.
 
 ### `listDiscounts(options?)` / `listAllDiscounts(options?)`
 
@@ -308,21 +320,28 @@ signed.
 ## Coming from Dodo Payments
 
 Method names match `@tundraconnect/dodo-payments` wherever Paddle has the
-same operation. The request and response shapes are Paddle's own.
+same operation: the verbs are shared, and the nouns are each vendor's own.
+The request and response shapes are Paddle's own.
 
-| Dodo Payments                                                                                                                   | Paddle                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `isPaid`                                                                                                                        | `isPaid` (transaction `paid` or `completed`)                             |
-| `createPayment`, `getPayment`, `listPayments`                                                                                   | `createTransaction`, `getTransaction`, `listTransactions`                |
-| `createRefund`, `getRefund`, `listRefunds`, `listAllRefunds`                                                                    | Same names                                                               |
-| `getCustomer`, `createCustomerPortalSession`                                                                                    | Same names                                                               |
-| `createProduct`, `getProduct`, `listProducts`, `listAllProducts`, `updateProduct`, `archiveProduct`, `unarchiveProduct`         | Same names                                                               |
-| `createDiscount`, `getDiscount`, `getDiscountByCode`, `listDiscounts`, `listAllDiscounts`, `updateDiscount`                     | Same names                                                               |
-| `deleteDiscount`                                                                                                                | `updateDiscount(id, { status: 'archived' })` — Paddle never deletes      |
-| `getSubscription`, `listSubscriptions`, `listAllSubscriptions`, `cancelSubscription`, `pauseSubscription`, `resumeSubscription` | Same names                                                               |
-| `undoScheduledCancellation`, `changePlan`                                                                                       | Same names                                                               |
-| `createSubscription`                                                                                                            | None: Paddle creates the subscription when a checkout completes          |
-| `cancelScheduledPlanChange`                                                                                                     | None: Paddle applies plan changes at once                                |
-| `createAddon`, `listAddons`, `updateAddon`                                                                                      | None: add a price to the subscription's `items`, or `chargeSubscription` |
-| `verifyWebhook`                                                                                                                 | `verifyWebhook` (instance or static)                                     |
-| `mode: 'test' \| 'live'`                                                                                                        | `environment: 'sandbox' \| 'live'`                                       |
+A Dodo _payment_ is a Paddle _transaction_. The methods keep Paddle's name
+because a Paddle transaction already carries a `payments` array of payment
+attempts, so a `getPayment` that returned a transaction would mislead.
+
+| Dodo Payments                                                                                                                   | Paddle                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `isPaid`                                                                                                                        | `isPaid` (transaction `paid` or `completed`)                                     |
+| `createPayment`, `getPayment`, `listPayments`, `listAllPayments`                                                                | `createTransaction`, `getTransaction`, `listTransactions`, `listAllTransactions` |
+| `createRefund`, `getRefund`, `listRefunds`, `listAllRefunds`                                                                    | Same names                                                                       |
+| `getCustomer`, `createCustomerPortalSession`                                                                                    | Same names                                                                       |
+| `createProduct`, `getProduct`, `listProducts`, `listAllProducts`, `updateProduct`, `archiveProduct`, `unarchiveProduct`         | Same names                                                                       |
+| `findProductsByMetadata`                                                                                                        | `findProductsByCustomData`: Paddle calls the field `custom_data`                 |
+| `createDiscount`, `getDiscount`, `getDiscountByCode`, `listDiscounts`, `listAllDiscounts`, `updateDiscount`                     | Same names                                                                       |
+| `deleteDiscount`                                                                                                                | `archiveDiscount`, which `unarchiveDiscount` reverses: Paddle never deletes      |
+| `addDiscountCustomers`, `listDiscountCustomers`, `listAllDiscountCustomers`, `removeDiscountCustomer`                           | None: Paddle discounts can't be limited to named customers                       |
+| `getSubscription`, `listSubscriptions`, `listAllSubscriptions`, `cancelSubscription`, `pauseSubscription`, `resumeSubscription` | Same names                                                                       |
+| `undoScheduledCancellation`, `changePlan`                                                                                       | Same names                                                                       |
+| `createSubscription`                                                                                                            | None: Paddle creates the subscription when a checkout completes                  |
+| `cancelScheduledPlanChange`                                                                                                     | None: Paddle applies plan changes at once                                        |
+| `createAddon`, `listAddons`, `updateAddon`                                                                                      | None: add a price to the subscription's `items`, or `chargeSubscription`         |
+| `verifyWebhook`                                                                                                                 | `verifyWebhook` (instance or static)                                             |
+| `mode: 'test' \| 'live'`                                                                                                        | `environment: 'sandbox' \| 'live'`                                               |
