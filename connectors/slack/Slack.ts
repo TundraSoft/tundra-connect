@@ -39,6 +39,8 @@ import {
   UpdateMessageRequestSchemaObject,
   type UpdateMessageResponseSchema,
   UpdateMessageResponseSchemaObject,
+  type WebhookMessageRequestSchema,
+  WebhookMessageRequestSchemaObject,
 } from './schema/mod.ts';
 import { SlackError, type SlackErrorCode } from './errors/mod.ts';
 
@@ -91,10 +93,32 @@ const VENDOR_ERROR_CODE_MAP: Record<string, SlackErrorCode> = {
   too_many_attachments: 'INVALID_REQUEST',
   is_archived: 'INVALID_REQUEST',
 
+  // Incoming Webhook failures, sent as a plain-text body on a 4xx
+  // (https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks).
+  invalid_payload: 'INVALID_REQUEST',
+  channel_is_archived: 'INVALID_REQUEST',
+  invalid_token: 'AUTH_FAILED',
+  team_disabled: 'AUTH_FAILED',
+  action_prohibited: 'FORBIDDEN',
+  posting_to_general_channel_denied: 'FORBIDDEN',
+  no_service: 'NOT_FOUND',
+  no_service_id: 'NOT_FOUND',
+  no_team: 'NOT_FOUND',
+  no_active_hooks: 'NOT_FOUND',
+
   // Vendor-side outages reported inside a 200 body.
   internal_error: 'SERVICE_UNAVAILABLE',
   service_unavailable: 'SERVICE_UNAVAILABLE',
   fatal_error: 'SERVICE_UNAVAILABLE',
+};
+
+/** Fallback codes for a webhook failure whose body isn't a known string. */
+const WEBHOOK_STATUS_CODE_MAP: Record<number, SlackErrorCode> = {
+  400: 'INVALID_REQUEST',
+  401: 'AUTH_FAILED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  410: 'NOT_FOUND',
 };
 
 /**
@@ -113,10 +137,44 @@ export type SlackAuth = {
   prefix?: string;
 };
 
-/** Options for configuring a {@link Slack} client. */
-export type SlackOptions = Omit<RESTlerOptions, 'auth'> & {
+/** The origin every Incoming Webhook URL lives on. */
+export const SLACK_WEBHOOK_ORIGIN = 'https://hooks.slack.com';
+
+/**
+ * An Incoming Webhook URL: `https://hooks.slack.com/services/T…/B…/…`, a
+ * workspace id, an integration id and a secret. Nothing else is accepted,
+ * so a client can't be pointed at another host.
+ */
+export const SLACK_WEBHOOK_URL_PATTERN: RegExp =
+  /^https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+$/;
+
+/** Bot mode: call the Web API with a bot (or user) token. */
+export type SlackBotOptions = Omit<RESTlerOptions, 'auth'> & {
   /** See {@link SlackAuth}. */
   auth: SlackAuth;
+  webhookUrl?: never;
+};
+
+/**
+ * Incoming Webhook mode: post to one channel through a webhook URL. The
+ * URL is the credential, so there is no `auth`, and the host is fixed, so
+ * there is no `baseURL`.
+ */
+export type SlackWebhookOptions = Omit<RESTlerOptions, 'auth' | 'baseURL'> & {
+  /** `https://hooks.slack.com/services/T…/B…/…`. Treat it as a secret. */
+  webhookUrl: string;
+  auth?: never;
+};
+
+/**
+ * Options for configuring a {@link Slack} client: EITHER a bot token
+ * (`auth`) OR an Incoming Webhook URL (`webhookUrl`), never both.
+ */
+export type SlackOptions = SlackBotOptions | SlackWebhookOptions;
+
+/** The options the client stores internally: every field of either mode. */
+export type SlackInternalOptions = RESTlerOptions & {
+  webhookUrl?: string;
 };
 
 /**
@@ -176,9 +234,17 @@ export type VerifyWebhookOptions = {
  * console.log(sent.ts);
  * ```
  */
-export class Slack extends RESTler<SlackOptions> {
+export class Slack extends RESTler<SlackInternalOptions> {
   /** Vendor identifier for this API client. */
   public readonly vendor: string = 'Slack';
+
+  /**
+   * Which mode this client is configured for: `'bot'` (a token, the Web
+   * API) or `'webhook'` (an Incoming Webhook URL).
+   */
+  get mode(): 'webhook' | 'bot' {
+    return this._hasOption('webhookUrl') ? 'webhook' : 'bot';
+  }
 
   /**
    * Creates a new Slack client instance.
@@ -189,15 +255,41 @@ export class Slack extends RESTler<SlackOptions> {
    * already emits `Authorization: <prefix> <token>` for `type: 'BEARER'`,
    * so no auth override is needed here; `prefix` defaults to matching
    * Slack's documented `Bearer` casing when omitted.
-   * @throws {SlackError} `CONFIG_INVALID_TOKEN` if `auth` is missing,
-   * isn't `type: 'BEARER'`, or its `token` is blank or not a string.
+   * @param options.webhookUrl - Instead of `auth`: an Incoming Webhook
+   * URL, for {@link sendWebhookMessage} only.
+   * @throws {SlackError} `CONFIG_INVALID_TOKEN` if there is no
+   * `webhookUrl` and `auth` is missing, isn't `type: 'BEARER'`, or its
+   * `token` is blank or not a string; `CONFIG_AMBIGUOUS_CREDENTIALS` when
+   * both `auth` and `webhookUrl` are given; `CONFIG_INVALID_WEBHOOK_URL`
+   * when `webhookUrl` isn't a `https://hooks.slack.com/services/…` URL.
    */
   constructor(options: EventOptionKeys<SlackOptions, RESTlerEvents>) {
-    super(options, {
-      baseURL: 'https://slack.com/api',
-      timeout: 10,
-      contentType: 'JSON',
-    });
+    const given = { ...(options ?? {}) } as Record<string, unknown>;
+    if (given.auth === undefined) delete given.auth;
+    if (given.webhookUrl === undefined) delete given.webhookUrl;
+    const isWebhook = 'webhookUrl' in given;
+    // Cross-field check that a single-key `_processOption` can't express;
+    // it must run before `super()`, which routes each key through it.
+    if (isWebhook && 'auth' in given) {
+      throw new SlackError('CONFIG_AMBIGUOUS_CREDENTIALS', {});
+    }
+    if (isWebhook) {
+      // The webhook URL carries its own host; a `baseURL` would send the
+      // secret somewhere else, so it never applies in webhook mode.
+      delete given.baseURL;
+    }
+    super(
+      given as EventOptionKeys<SlackInternalOptions, RESTlerEvents>,
+      {
+        baseURL: isWebhook ? SLACK_WEBHOOK_ORIGIN : 'https://slack.com/api',
+        timeout: 10,
+        contentType: 'JSON',
+      },
+    );
+    if (isWebhook) {
+      this._responseHandler = (response) => this.__toError(response);
+      return;
+    }
     // `auth` is required by the type, but `EventOptionKeys` makes every
     // option optional at the type level, so a caller that bypasses the
     // type checker (or builds options dynamically) can omit it entirely.
@@ -238,6 +330,7 @@ export class Slack extends RESTler<SlackOptions> {
   public async postMessage(
     request: PostMessageRequestSchema,
   ): Promise<PostMessageResponseSchema> {
+    this.__assertMode('bot', 'postMessage');
     const [error, payload] = PostMessageRequestSchemaObject.safeParse(
       request,
     );
@@ -287,6 +380,7 @@ export class Slack extends RESTler<SlackOptions> {
   public async updateMessage(
     request: UpdateMessageRequestSchema,
   ): Promise<UpdateMessageResponseSchema> {
+    this.__assertMode('bot', 'updateMessage');
     const [error, payload] = UpdateMessageRequestSchemaObject.safeParse(
       request,
     );
@@ -334,6 +428,7 @@ export class Slack extends RESTler<SlackOptions> {
   public async deleteMessage(
     request: DeleteMessageRequestSchema,
   ): Promise<DeleteMessageResponseSchema> {
+    this.__assertMode('bot', 'deleteMessage');
     const [error, payload] = DeleteMessageRequestSchemaObject.safeParse(
       request,
     );
@@ -383,6 +478,7 @@ export class Slack extends RESTler<SlackOptions> {
   public async listConversations(
     options: ListConversationsRequestSchema = {},
   ): Promise<ListConversationsResponseSchema> {
+    this.__assertMode('bot', 'listConversations');
     const [error, payload] = ListConversationsRequestSchemaObject.safeParse(
       options,
     );
@@ -435,6 +531,7 @@ export class Slack extends RESTler<SlackOptions> {
   public async getConversationHistory(
     options: ConversationHistoryRequestSchema,
   ): Promise<ConversationHistoryResponseSchema> {
+    this.__assertMode('bot', 'getConversationHistory');
     const [error, payload] = ConversationHistoryRequestSchemaObject
       .safeParse(options);
     if (error || !payload) {
@@ -473,6 +570,7 @@ export class Slack extends RESTler<SlackOptions> {
    * ```
    */
   public async getUserInfo(user: string): Promise<GetUserInfoResponseSchema> {
+    this.__assertMode('bot', 'getUserInfo');
     const [error, payload] = GetUserInfoRequestSchemaObject.safeParse({
       user,
     });
@@ -494,17 +592,141 @@ export class Slack extends RESTler<SlackOptions> {
   }
 
   /**
+   * Post a message through the configured Incoming Webhook — `POST
+   * https://hooks.slack.com/services/T…/B…/…`. No `Authorization` header is
+   * sent: the URL is the credential.
+   *
+   * The message lands in the channel the webhook was created for, as the
+   * app that owns it; a webhook can't pick another channel, name or icon.
+   * Slack answers `ok` and returns nothing else, so this resolves to
+   * nothing. A webhook message can't be edited or deleted afterwards.
+   *
+   * @param message - See {@link WebhookMessageRequestSchema}: `text`,
+   * Block Kit `blocks` and/or `attachments`, plus `thread_ts` to reply in
+   * a thread.
+   *
+   * @throws {SlackError} `MODE_MISMATCH` on a client configured with a bot
+   * token; `INVALID_REQUEST` when `message` fails local validation or
+   * Slack rejects it (`invalid_payload`, `no_text`, `invalid_blocks`,
+   * `too_many_attachments`, `channel_is_archived`); `NOT_FOUND` when the
+   * webhook was removed or disabled (`no_service`, `no_active_hooks`, …):
+   * the URL won't work again; `FORBIDDEN` for `action_prohibited` or
+   * `posting_to_general_channel_denied`; `AUTH_FAILED` for
+   * `invalid_token` or `team_disabled`; `RATE_LIMITED`,
+   * `SERVICE_UNAVAILABLE` or `UNKNOWN_ERROR` otherwise. The raw Slack
+   * string is on the error's `vendorError` context.
+   * @throws {SlackError} `TIMEOUT` or `NETWORK_ERROR` (both transient) when
+   * no response arrives in time or the request fails before one.
+   *
+   * @example
+   * ```typescript
+   * const alerts = new Slack({
+   *   webhookUrl: 'https://hooks.slack.com/services/T000/B000/XXXX',
+   * });
+   * await alerts.sendWebhookMessage({
+   *   text: 'Deploy succeeded',
+   *   blocks: [
+   *     { type: 'section', text: { type: 'mrkdwn', text: '*Deploy* succeeded' } },
+   *   ],
+   * });
+   * ```
+   */
+  public async sendWebhookMessage(
+    message: WebhookMessageRequestSchema,
+  ): Promise<void> {
+    this.__assertMode('webhook', 'sendWebhookMessage');
+    const [error, payload] = WebhookMessageRequestSchemaObject.safeParse(
+      message,
+    );
+    if (error || !payload) {
+      throw new SlackError('INVALID_REQUEST', {
+        reason: error?.message ?? 'validation failed',
+        responseError: error?.toJSON(),
+      }, error ?? undefined);
+    }
+    const url = new URL(this._getOption('webhookUrl') as string);
+    await this._makeRequest({
+      path: url.pathname,
+      method: 'POST',
+      contentType: 'JSON',
+      payload: payload as unknown as Record<string, unknown>,
+    }, {
+      responseHandler: (response) => this.__webhookResponse(response),
+    });
+  }
+
+  /**
+   * Response handler for {@link sendWebhookMessage}. A webhook doesn't use
+   * the Web API's `{ ok, error }` envelope: success is `200` with the text
+   * `ok`, and a failure is a 4xx whose plain-text body is the error string.
+   *
+   * @throws {SlackError} `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (5xx),
+   * or the code {@link VENDOR_ERROR_CODE_MAP} gives the body's error
+   * string, falling back on the status: 400 `INVALID_REQUEST`, 401
+   * `AUTH_FAILED`, 403 `FORBIDDEN`, 404 or 410 `NOT_FOUND`, otherwise
+   * `UNKNOWN_ERROR`.
+   */
+  private __webhookResponse(response: RESTlerResponse<unknown>): unknown {
+    const status = response.status;
+    if (status === 429) {
+      throw new SlackError('RATE_LIMITED', {
+        status,
+        ...Slack.__retryContext(this._parseRetryAfter(response.headers)),
+      });
+    }
+    if (status !== null && status >= 500) {
+      throw new SlackError('SERVICE_UNAVAILABLE', { status });
+    }
+    if (status === null || status < 400) {
+      return response.body;
+    }
+    const text = typeof response.body === 'string' ? response.body.trim() : '';
+    // Keep only a Slack error string; an HTML page from a proxy is noise.
+    const vendorError = /^[a-z0-9_]{1,64}$/.test(text) ? text : undefined;
+    const code =
+      (vendorError ? VENDOR_ERROR_CODE_MAP[vendorError] : undefined) ??
+        WEBHOOK_STATUS_CODE_MAP[status] ?? 'UNKNOWN_ERROR';
+    throw new SlackError(code, {
+      status,
+      vendorError,
+      reason: `Slack answered HTTP ${status}${
+        vendorError ? ` '${vendorError}'` : ''
+      }`,
+    });
+  }
+
+  /** Throws `MODE_MISMATCH` unless this client is in `expected` mode. */
+  private __assertMode(expected: 'webhook' | 'bot', method: string): void {
+    if (this.mode !== expected) {
+      throw new SlackError('MODE_MISMATCH', {
+        method,
+        expected,
+        actual: this.mode,
+      });
+    }
+  }
+
+  /**
    * Processes and validates configuration options specific to the Slack
    * client before passing them to the parent class.
    *
    * @throws {SlackError} `CONFIG_INVALID_TOKEN` when `auth` is present but
    * isn't a `BEARER` auth with a non-empty `token`.
    */
-  protected override _processOption<K extends keyof SlackOptions>(
+  protected override _processOption<K extends keyof SlackInternalOptions>(
     key: K,
-    value: SlackOptions[K],
-  ): SlackOptions[K] {
+    value: SlackInternalOptions[K],
+  ): SlackInternalOptions[K] {
     switch (key) {
+      case 'webhookUrl': {
+        const url = typeof value === 'string' ? value.trim() : '';
+        if (!SLACK_WEBHOOK_URL_PATTERN.test(url)) {
+          // Never echo the URL: its last segment is the webhook's secret.
+          throw new SlackError('CONFIG_INVALID_WEBHOOK_URL', {});
+        }
+        value = url as SlackInternalOptions[K];
+        break;
+      }
       case 'auth': {
         const auth = value as unknown as SlackAuth;
         if (
@@ -522,7 +744,7 @@ export class Slack extends RESTler<SlackOptions> {
           type: 'BEARER',
           token: auth.token.trim(),
           prefix: auth.prefix,
-        } as SlackOptions[K];
+        } as SlackInternalOptions[K];
         break;
       }
     }

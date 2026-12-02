@@ -1,7 +1,7 @@
 {
   "name": "@tundraconnect/slack",
   "version": "0.2.0",
-  "description": "Typed Slack Web API client: post, update and delete messages, list channels and read history, look up users, and verify request signatures.",
+  "description": "Typed Slack Web API client: post, update and delete messages, list channels and read history, look up users, and verify request signatures, or post through an Incoming Webhook URL.",
   "exports": {
     ".": "./mod.ts",
     "./schemas": "./schema/mod.ts",

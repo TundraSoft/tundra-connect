@@ -2,8 +2,9 @@
 
 Typed [Slack Web API](https://docs.slack.dev/apis/web-api) client for Deno, Bun,
 Node.js and Cloudflare Workers. Post, update and delete messages, list channels
-and read history, look up users, and verify request signatures. A lightweight
-alternative to `@slack/web-api` for the methods it covers.
+and read history, look up users, and verify request signatures, or post through
+an Incoming Webhook URL with no app token. A lightweight alternative to
+`@slack/web-api` and `@slack/webhook` for the methods it covers.
 
 [![JSR](https://jsr.io/badges/@tundraconnect/slack)](https://jsr.io/@tundraconnect/slack)
 [![JSR Score](https://jsr.io/badges/@tundraconnect/slack/score)](https://jsr.io/@tundraconnect/slack)
@@ -96,6 +97,31 @@ const sent = await client.postMessage({
 });
 console.log(sent.ts);
 ```
+
+## Incoming Webhooks
+
+For notifications, a Slack Incoming Webhook URL is all you need: no bot
+token, no channel id. Build the client with `webhookUrl` instead of `auth`.
+
+```ts
+import { Slack } from '@tundraconnect/slack';
+
+const alerts = new Slack({
+  webhookUrl: 'https://hooks.slack.com/services/T000/B000/XXXX',
+});
+
+await alerts.sendWebhookMessage({
+  text: 'Deploy succeeded',
+  blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: '*Deploy* succeeded' } },
+  ],
+});
+```
+
+Only `https://hooks.slack.com/services/…` URLs are accepted, so a pasted URL
+can't point the client anywhere else. The message goes to the channel the
+webhook was created for. See
+[API → Incoming Webhook mode](https://github.com/TundraSoft/tundra-connect/wiki/Slack-API#incoming-webhook-mode).
 
 ## Webhooks
 

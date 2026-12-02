@@ -50,7 +50,7 @@ if you'd like to champion one.
 - **[S3](connectors/s3/README.md)** — Typed S3 client with SigV4 signing for AWS S3, Cloudflare R2, MinIO and DigitalOcean Spaces: object CRUD and listing, plus streamed multipart uploads and downloads.
 - **[SendGrid](connectors/sendgrid/README.md)** — Typed Twilio SendGrid client: send transactional email, inspect API-key scopes, and verify ECDSA-signed event webhooks.
 - **[Sentry](connectors/sentry/README.md)** — Typed Sentry API client: list projects; list, fetch and update issues; read issue events; and create releases.
-- **[Slack](connectors/slack/README.md)** — Typed Slack Web API client: post, update and delete messages, list channels and read history, look up users, and verify request signatures.
+- **[Slack](connectors/slack/README.md)** — Typed Slack Web API client: post, update and delete messages, list channels and read history, look up users, and verify request signatures, or post through an Incoming Webhook URL.
 - **[Stripe](connectors/stripe/README.md)** — Typed Stripe client: create and retrieve PaymentIntents and create customers, with idempotency keys and webhook signature verification.
 - **[Telegram](connectors/telegram/README.md)** — Typed Telegram Bot API client for webhook bots: send, edit and delete messages with inline keyboards, answer callback queries, manage the webhook and command menu, and verify and parse webhook updates and commands.
 - **[Twilio](connectors/twilio/README.md)** — Typed Twilio client: send SMS/MMS; place, list, update and delete voice calls; and verify webhook signatures.

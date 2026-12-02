@@ -27,6 +27,34 @@ https://docs.slack.dev/quickstart) after installing the app to a workspace
 (`chat:write`, `channels:read`/`groups:read`, `channels:history`/
 `groups:history`, `users:read`, ...).
 
+### Incoming Webhook mode
+
+```ts
+import { Slack } from '@tundraconnect/slack';
+
+const alerts = new Slack({
+  webhookUrl: 'https://hooks.slack.com/services/T000/B000/XXXX',
+});
+console.log(alerts.mode); // 'webhook'
+```
+
+Pass `webhookUrl` instead of `auth` to post through a Slack
+[Incoming Webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks):
+one URL, no app tokens or channel ids. The client is in exactly one mode,
+which the `mode` getter reports:
+
+- `webhookUrl` must be `https://hooks.slack.com/services/T…/B…/…`.
+  Anything else, including another host, `http:` or a query string, throws
+  `CONFIG_INVALID_WEBHOOK_URL`. The URL is a secret, so the error never
+  repeats it.
+- Passing both `auth` and `webhookUrl` throws
+  `CONFIG_AMBIGUOUS_CREDENTIALS`.
+- `baseURL` is ignored in webhook mode, so the secret is only ever sent to
+  `hooks.slack.com`.
+- Only `sendWebhookMessage` works in webhook mode, and only the bot methods
+  work in bot mode. Anything else throws `MODE_MISMATCH`. `verifyWebhook`
+  works in both modes.
+
 ## Endpoints
 
 | Method                     | Endpoint                     | Result                                              |
@@ -37,6 +65,7 @@ https://docs.slack.dev/quickstart) after installing the app to a workspace
 | `listConversations()`      | `GET /conversations.list`    | Paginated list of visible conversations             |
 | `getConversationHistory()` | `GET /conversations.history` | Paginated message history for one conversation      |
 | `getUserInfo()`            | `GET /users.info`            | Looks up one user by id                             |
+| `sendWebhookMessage()`     | `POST` the webhook URL       | Posts through an Incoming Webhook (webhook mode)    |
 
 ### `postMessage()`
 
@@ -106,6 +135,34 @@ request/response validation.
 ---
 
 [← Back to Slack](../README.md)
+
+### `sendWebhookMessage(message)`
+
+Webhook mode only. Posts `message` to the channel the webhook was created
+for, as the app that owns it, and resolves to nothing.
+
+```ts
+await alerts.sendWebhookMessage({
+  text: 'Deploy succeeded', // also the notification and screen-reader text
+  blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: '*Deploy* succeeded' } },
+  ],
+});
+```
+
+- `message` takes `text`, Block Kit `blocks` (at most 50) and legacy
+  `attachments` (at most 100); at least one of them. Blocks and attachments
+  pass through as they are, and Slack validates them (`invalid_blocks`).
+- `thread_ts` replies in a thread; `mrkdwn`, `unfurl_links` and
+  `unfurl_media` are also accepted.
+- `channel`, `username` and icon fields are rejected locally: a webhook
+  can't override them.
+- Slack answers success with the text `ok`. A failure is a 4xx with a
+  plain-text error string, mapped like the Web API's (see
+  [Errors](Slack-Errors.md#incoming-webhook-errors)).
+  `no_service` and `no_active_hooks` (`NOT_FOUND`) mean the webhook was
+  removed or disabled, and the URL won't work again.
+- A webhook message can't be edited or deleted afterwards.
 
 ## Webhooks
 

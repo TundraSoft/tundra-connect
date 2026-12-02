@@ -22,7 +22,17 @@ export const SlackErrorCodes = {
   UNKNOWN_ERROR: 'An unknown error occurred while communicating with Slack.',
 
   // Connect-specific: configuration failures, caught at construction.
-  CONFIG_INVALID_TOKEN: 'Slack bot token must be a non-empty string.',
+  CONFIG_INVALID_TOKEN:
+    'Slack bot token must be a non-empty string (or configure webhookUrl for Incoming Webhook mode).',
+  CONFIG_AMBIGUOUS_CREDENTIALS:
+    'Configure the client with exactly one of a bot token (auth) or an Incoming Webhook URL (webhookUrl), not both.',
+  CONFIG_INVALID_WEBHOOK_URL:
+    // Deliberately does NOT interpolate the offending URL: its last path
+    // segment IS the webhook's secret, and `.message` is what ends up in
+    // logs and error trackers.
+    "webhookUrl must match 'https://hooks.slack.com/services/T…/B…/…'.",
+  MODE_MISMATCH:
+    "${method}() requires the client to be configured for '${expected}' mode; this client is configured for '${actual}' mode.",
 
   // Connect-specific: local request validation and response-schema
   // validation, caught before/after the call.
