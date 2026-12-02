@@ -24,11 +24,12 @@
     "@encoding": "jsr:@std/encoding@^1.0.11"
   },
   "tasks": {
-    "check": "deno task check:fmt && deno task check:lint && deno task check:types && deno task check:socket-core",
+    "check": "deno task check:fmt && deno task check:lint && deno task check:types && deno task check:socket-core && deno task check:fetch-option",
     "check:fmt": "deno fmt --check",
     "check:lint": "deno lint",
     "check:types": "deno check ./connectors/*/mod.ts",
     "check:socket-core": "deno run --allow-read --allow-write .github/scripts/socket-core.ts",
+    "check:fetch-option": "deno run --allow-read --allow-write --allow-run .github/scripts/fetch-option-types.ts",
     "test": "deno task test:run && deno task test:report",
     "test:run": "deno test --allow-read --allow-write --allow-env --allow-net --parallel --coverage=coverage --junit-path=./test-report.xml",
     "test:report": "deno coverage coverage --lcov --output=coverage/report.lcov",
