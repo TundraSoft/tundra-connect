@@ -4,6 +4,24 @@ import {
   CustomerDetailsSchemaObject,
   IntentStatusSchemaObject,
 } from './Common.ts';
+import { type DisputeSchema, DisputeSchemaObject } from './Dispute.ts';
+
+/** One line of a one-time payment's `product_cart`, as Dodo returns it. */
+export type PaymentProductCartItemSchema = {
+  product_id: string;
+  quantity: number;
+};
+
+/** Schema for {@link PaymentProductCartItemSchema}. Unknown fields pass through. */
+export const PaymentProductCartItemSchemaObject: BaseGuardian<
+  PaymentProductCartItemSchema
+> = Guardian.object({
+  product_id: Guardian.string(),
+  quantity: Guardian.number().integer().min(0),
+}).passthrough().describe({
+  title: 'Payment product cart item',
+  description: "One line of a payment's `product_cart`.",
+}) as BaseGuardian<PaymentProductCartItemSchema>;
 
 /**
  * Type definition for {@link PaymentSchemaObject} — the full payment
@@ -41,6 +59,16 @@ export type PaymentSchema = {
   tax?: number | null;
   settlement_amount?: number;
   settlement_currency?: string;
+  /** The part of `settlement_amount` that is tax collected. */
+  settlement_tax?: number | null;
+  /**
+   * Every dispute raised on this payment, newest state per dispute. Dodo
+   * sends no top-level dispute status on a payment detail: read it here,
+   * or from `dispute_status` on a {@link PaymentListItemSchema}.
+   */
+  disputes?: DisputeSchema[];
+  /** Products bought in a one-time payment; `null` for a subscription payment. */
+  product_cart?: PaymentProductCartItemSchema[] | null;
 };
 
 /**
@@ -102,6 +130,10 @@ export const PaymentSchemaObject: BaseGuardian<PaymentSchema> = Guardian.object(
     tax: Guardian.number().nullable().optional(),
     settlement_amount: Guardian.number().optional(),
     settlement_currency: Guardian.string().optional(),
+    settlement_tax: Guardian.number().nullable().optional(),
+    disputes: Guardian.array(DisputeSchemaObject).optional(),
+    product_cart: Guardian.array(PaymentProductCartItemSchemaObject)
+      .nullable().optional(),
   },
 ).passthrough().describe({
   title: 'Payment',
@@ -131,6 +163,12 @@ export type PaymentListItemSchema = {
   invoice_id?: string | null;
   invoice_url?: string | null;
   subscription_id?: string | null;
+  /**
+   * The latest dispute status, or `null` when the payment was never
+   * disputed. One of `DISPUTE_STATUSES`; see
+   * `OPEN_DISPUTE_STATUSES` for the ones that still need action.
+   */
+  dispute_status?: string | null;
 };
 
 /**
@@ -170,6 +208,7 @@ export const PaymentListItemSchemaObject: BaseGuardian<PaymentListItemSchema> =
     invoice_id: Guardian.string().nullable().optional(),
     invoice_url: Guardian.string().nullable().optional(),
     subscription_id: Guardian.string().nullable().optional(),
+    dispute_status: Guardian.string().nullable().optional(),
   }).passthrough().describe({
     title: 'Payment list item',
     description: 'One entry of a GET /payments page.',

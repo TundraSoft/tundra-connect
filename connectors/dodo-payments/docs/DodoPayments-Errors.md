@@ -124,6 +124,19 @@ Read metadata with the public `getContextValue(key)`.
 Neither the API key nor the webhook signing secret ever appears in an
 error's message or context.
 
+## Typed getters
+
+Besides `code` and `transient`, every `DodoPaymentsError` has two typed getters, so you
+don't have to read untyped context:
+
+| Getter       | Type                  | Value                                                                                                       |
+| ------------ | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `vendorCode` | `string \| undefined` | Dodo's own `code` (the `vendorCode` context key). `undefined` when there was no vendor response or no code. |
+| `status`     | `number \| undefined` | The HTTP status, or `undefined` for a timeout, network failure or local validation.                         |
+
+Branch on `code`; use `vendorCode` for logging or a vendor-specific case.
+Every payment connect has the same two getters.
+
 ## Backing off after a 429
 
 A rate-limited request throws `RATE_LIMITED`. Two context values tell you what to

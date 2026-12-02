@@ -110,9 +110,18 @@ export {
   PaymentListItemSchemaObject,
   type PaymentListSchema,
   PaymentListSchemaObject,
+  type PaymentProductCartItemSchema,
+  PaymentProductCartItemSchemaObject,
   type PaymentSchema,
   PaymentSchemaObject,
 } from './Payment.ts';
+export {
+  DISPUTE_STAGES,
+  DISPUTE_STATUSES,
+  type DisputeSchema,
+  DisputeSchemaObject,
+  OPEN_DISPUTE_STATUSES,
+} from './Dispute.ts';
 export {
   type CreateProductRequestSchema,
   CreateProductRequestSchemaObject,

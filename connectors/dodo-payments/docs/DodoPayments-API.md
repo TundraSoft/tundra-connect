@@ -560,11 +560,14 @@ const seat = await client.createAddon({
 });
 ```
 
-### `listAddons(options?)`
+### `listAddons(options?)` / `listAllAddons(options?)`
 
 `GET /addons?page_number=&page_size=` &rarr; the page's `AddonSchema[]`.
 `pageSize` is Dodo's: 10 by default, at most 100. Dodo documents no route
 to fetch or delete one add-on, so this is how a sync finds what it made.
+
+`listAllAddons` walks every page as an async generator, the same way as
+`listAllPayments`; pass `maxPages` to cap it.
 
 ### `updateAddon(addonId, update)`
 

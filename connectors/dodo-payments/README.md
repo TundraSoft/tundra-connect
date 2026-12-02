@@ -25,7 +25,7 @@ catalogue actually need, not the vendor's full ~147-endpoint API.
 | Refunds       | `createRefund`, `getRefund`, `listRefunds`, `listAllRefunds`                                                                                                                                                                         |
 | Subscriptions | `createSubscription`, `getSubscription`, `listSubscriptions`, `listAllSubscriptions`, `changePlan`, `cancelScheduledPlanChange`, `pauseSubscription`, `resumeSubscription`, `cancelSubscription`, `undoScheduledCancellation`        |
 | Products      | `createProduct`, `getProduct`, `listProducts`, `listAllProducts`, `findProductsByMetadata`, `updateProduct`, `archiveProduct`, `unarchiveProduct`                                                                                    |
-| Add-ons       | `createAddon`, `listAddons`, `updateAddon`                                                                                                                                                                                           |
+| Add-ons       | `createAddon`, `listAddons`, `listAllAddons`, `updateAddon`                                                                                                                                                                          |
 | Discounts     | `createDiscount`, `getDiscount`, `getDiscountByCode`, `listDiscounts`, `listAllDiscounts`, `updateDiscount`, `deleteDiscount`, `addDiscountCustomers`, `listDiscountCustomers`, `listAllDiscountCustomers`, `removeDiscountCustomer` |
 | Customers     | `getCustomer`, `createCustomerPortalSession`                                                                                                                                                                                         |
 | Webhooks      | `verifyWebhook`                                                                                                                                                                                                                      |
@@ -359,7 +359,8 @@ await client.changePlan(sub.subscription_id, {
 ```
 
 Dodo has no route to fetch or delete one add-on: find yours with
-`listAddons`, and change one with `updateAddon`.
+`listAddons` (or every page with `listAllAddons`), and change one with
+`updateAddon`.
 
 ### 8. Create discount codes
 

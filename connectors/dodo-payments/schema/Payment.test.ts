@@ -154,3 +154,81 @@ describe('DodoPayments.schema.PaymentList', () => {
     asserts.assertExists(PaymentListSchemaObject.safeParse(42)[0]);
   });
 });
+
+describe('DodoPayments.schema.Payment — settlement, disputes and cart', () => {
+  const DISPUTE = {
+    dispute_id: 'dsp_1',
+    payment_id: 'pay_1',
+    business_id: 'biz_1',
+    amount: '1999',
+    currency: 'USD',
+    dispute_status: 'dispute_opened',
+    dispute_stage: 'dispute',
+    created_at: '2026-01-02T00:00:00Z',
+    is_resolved_by_rdr: null,
+    remarks: null,
+  };
+
+  it('types settlement_tax, disputes and product_cart on a payment', () => {
+    const [error, payment] = PaymentSchemaObject.safeParse({
+      ...PAYMENT,
+      settlement_tax: 120,
+      disputes: [DISPUTE],
+      product_cart: [{ product_id: 'pdt_1', quantity: 2 }],
+    });
+    asserts.assertEquals(error, null);
+    asserts.assertEquals(payment?.settlement_tax, 120);
+    asserts.assertEquals(
+      payment?.disputes?.[0]?.dispute_status,
+      'dispute_opened',
+    );
+    asserts.assertEquals(payment?.product_cart?.[0]?.quantity, 2);
+  });
+
+  it('accepts a subscription payment with no cart and no disputes', () => {
+    const [error] = PaymentSchemaObject.safeParse({
+      ...PAYMENT,
+      settlement_tax: null,
+      disputes: [],
+      product_cart: null,
+    });
+    asserts.assertEquals(error, null);
+  });
+
+  it('accepts a dispute status Dodo adds later', () => {
+    const [error] = PaymentSchemaObject.safeParse({
+      ...PAYMENT,
+      disputes: [{ ...DISPUTE, dispute_status: 'dispute_something_new' }],
+    });
+    asserts.assertEquals(error, null);
+  });
+
+  it('rejects a malformed dispute or cart line', () => {
+    const { dispute_id: _, ...noId } = DISPUTE;
+    asserts.assertExists(
+      PaymentSchemaObject.safeParse({ ...PAYMENT, disputes: [noId] })[0],
+    );
+    asserts.assertExists(
+      PaymentSchemaObject.safeParse({
+        ...PAYMENT,
+        product_cart: [{ product_id: 'pdt_1', quantity: -1 }],
+      })[0],
+    );
+  });
+
+  it('types dispute_status on a list item, null when never disputed', () => {
+    const [error, item] = PaymentListItemSchemaObject.safeParse({
+      ...LIST_ITEM,
+      dispute_status: 'dispute_won',
+    });
+    asserts.assertEquals(error, null);
+    asserts.assertEquals(item?.dispute_status, 'dispute_won');
+    asserts.assertEquals(
+      PaymentListItemSchemaObject.safeParse({
+        ...LIST_ITEM,
+        dispute_status: null,
+      })[0],
+      null,
+    );
+  });
+});
