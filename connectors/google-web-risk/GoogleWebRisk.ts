@@ -132,7 +132,7 @@ type RepeatedQueryEndpoint = RESTlerEndpoint & {
  *
  * Runs anywhere `fetch` does, Cloudflare Workers included. To route
  * requests through your own transport (a test double, a tracing wrapper),
- * subclass and reassign the protected `_fetch`.
+ * pass a `fetch` function in the options.
  *
  * @example
  * ```typescript

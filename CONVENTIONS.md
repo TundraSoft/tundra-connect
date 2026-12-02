@@ -232,6 +232,27 @@ optional) — body-less methods (`GET`/`HEAD`/`OPTIONS`/`DELETE`) need only
 `RESTlerError extends BaseError`) — a connect's own error class wraps these
 as the `cause` rather than re-declaring the same failure modes.
 
+### Custom transport — keep the `fetch` option
+
+RESTler's `fetch` option (`(input, init?) => Promise<Response>`, from
+`@tundralibs/restler` 1.4.0) is how callers send a client's requests through
+their own transport: a test stub, an egress proxy, an SSRF-pinned fetch, a
+tracing wrapper. Every REST connect must keep it working:
+
+- The options type stays a superset of `RESTlerOptions`. Don't `Omit` or
+  hand-pick fields in a way that drops `fetch`.
+- The constructor passes the caller's options to `super(...)` with `fetch`
+  intact, and every request (token exchanges and signed calls included)
+  goes through `_makeRequest`, never a direct `fetch(...)`.
+- Docs point callers at the option, not at subclassing to reassign the
+  protected `_fetch`.
+
+Two CI checks enforce this. `deno task check:fetch-option` type-checks
+every constructor in `.github/scripts/workers-smoke.mjs` with a `fetch`
+added. The Workers smoke test passes its stub through the option and fails
+any request that reaches the network instead. A new connect gets both by
+adding its smoke spec.
+
 ### Vendor error mapping goes through `_responseHandler`, not a hand-rolled method
 
 `_makeRequest` already has a dedicated seam for translating a vendor's

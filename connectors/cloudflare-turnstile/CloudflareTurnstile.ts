@@ -116,8 +116,8 @@ export type VerifyOptions = VerifyRequestSchema & {
  * error or a transport problem throws a {@link CloudflareTurnstileError}.
  *
  * Runs anywhere `fetch` does, Cloudflare Workers included. To route
- * requests through your own transport, subclass and reassign the protected
- * `_fetch`.
+ * requests through your own transport, pass a `fetch` function in the
+ * options.
  *
  * @example
  * ```typescript

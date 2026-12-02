@@ -174,21 +174,31 @@ seconds.
 ## Custom transport
 
 To route requests through your own transport (a test double, a tracing
-wrapper), subclass the client and reassign the protected `_fetch`:
+wrapper, an egress proxy, a Worker's `fetch` binding), pass a `fetch`
+function in the options:
 
 ```ts
-import {
-  CloudflareKV,
-  type CloudflareKVOptions,
-} from '@tundraconnect/cloudflare-kv';
+import { CloudflareKV } from '@tundraconnect/cloudflare-kv';
 
-class RoutedKV extends CloudflareKV {
-  constructor(options: CloudflareKVOptions, transport: typeof fetch) {
-    super(options);
-    this._fetch = transport;
-  }
-}
+// Logs method, status and latency. Not the URL: some APIs carry a key in it.
+const traced = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const started = Date.now();
+  const response = await fetch(input, init);
+  console.log(init?.method ?? 'GET', response.status, Date.now() - started);
+  return response;
+};
+
+const kv = new CloudflareKV({
+  auth: { type: 'BEARER', token: 'YOUR_API_TOKEN' },
+  accountId: 'YOUR_ACCOUNT_ID',
+  namespaceId: 'YOUR_NAMESPACE_ID',
+  fetch: traced,
+});
 ```
+
+Your `fetch` must pass `init.signal` on: `timeout` aborts a request only
+through it. It cannot be combined with RESTler's `tls` or `socketPath`
+options.
 
 ## Testing your code
 
@@ -203,8 +213,8 @@ const outage = new CloudflareKVError('SERVICE_UNAVAILABLE', { status: 503 });
 console.log(outage.code, outage.transient);
 ```
 
-To exercise the client itself against a fake transport, subclass it and
-reassign the protected `_fetch` (see Custom transport above).
+To exercise the client itself against a fake transport, pass the `fetch`
+option (see Custom transport above).
 
 ## Documentation
 

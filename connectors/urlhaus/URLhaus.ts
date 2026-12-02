@@ -168,8 +168,8 @@ export type FoundResult<T> =
  * commercial use may require their paid API — see the README.
  *
  * Runs anywhere `fetch` does, Cloudflare Workers included. To route
- * requests through your own transport, subclass and reassign the protected
- * `_fetch`.
+ * requests through your own transport, pass a `fetch` function in the
+ * options.
  *
  * @example
  * ```typescript
