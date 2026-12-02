@@ -11,7 +11,7 @@ covers.
 
 ## Overview
 
-Stripe provides validated `createPaymentIntent()`, `retrievePaymentIntent()`,
+Stripe provides validated `createPaymentIntent()`, `getPaymentIntent()`,
 and `createCustomer()` calls, form-encoding requests the way Stripe's API
 requires (`application/x-www-form-urlencoded` with bracket notation for
 nested objects/arrays) and validating JSON responses. It uses RESTler for

@@ -35,8 +35,12 @@ credential with an empty password, matching Stripe's primary form exactly.
 | Method                        | Endpoint                    | Result                      |
 | ----------------------------- | --------------------------- | --------------------------- |
 | `createPaymentIntent(params)` | `POST /payment_intents`     | The created PaymentIntent   |
-| `retrievePaymentIntent(id)`   | `GET /payment_intents/{id}` | The requested PaymentIntent |
+| `getPaymentIntent(id)`        | `GET /payment_intents/{id}` | The requested PaymentIntent |
 | `createCustomer(params)`      | `POST /customers`           | The created Customer        |
+
+`retrievePaymentIntent(id)` still works but is deprecated: it is the old
+name for `getPaymentIntent`, renamed so every payment connect reads a record
+with `get…`.
 
 ```ts
 import { Stripe } from '@tundraconnect/stripe';
@@ -52,7 +56,7 @@ const intent = await client.createPaymentIntent({
 });
 console.log(intent.id, intent.client_secret);
 
-const retrieved = await client.retrievePaymentIntent(intent.id);
+const retrieved = await client.getPaymentIntent(intent.id);
 console.log(retrieved.status);
 
 const customer = await client.createCustomer({
