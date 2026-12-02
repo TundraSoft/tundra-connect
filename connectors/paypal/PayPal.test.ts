@@ -527,12 +527,25 @@ describe('PayPal', () => {
     });
   });
 
-  describe('refundCapture', () => {
-    it('issues a full refund when no amount is supplied', async () => {
+  describe('createRefund', () => {
+    it('is still reachable under its deprecated name refundCapture', async () => {
       const client = new MockPayPal({ auth: TEST_AUTH });
       client.queueTokenThen([{ body: REFUND_RESPONSE }]);
 
       const refund = await client.refundCapture('3C679366HH908993F');
+
+      asserts.assertEquals(refund.id, REFUND_RESPONSE.id);
+      asserts.assertStringIncludes(
+        client.requests[1]!.url,
+        '/v2/payments/captures/3C679366HH908993F/refund',
+      );
+    });
+
+    it('issues a full refund when no amount is supplied', async () => {
+      const client = new MockPayPal({ auth: TEST_AUTH });
+      client.queueTokenThen([{ body: REFUND_RESPONSE }]);
+
+      const refund = await client.createRefund('3C679366HH908993F');
 
       asserts.assertEquals(refund.id, REFUND_RESPONSE.id);
       asserts.assertEquals(refund.status, 'COMPLETED');
@@ -553,7 +566,7 @@ describe('PayPal', () => {
         },
       }]);
 
-      const refund = await client.refundCapture('3C679366HH908993F', {
+      const refund = await client.createRefund('3C679366HH908993F', {
         amount: { currency_code: 'USD', value: '5.00' },
         note_to_payer: 'Partial refund',
       });
@@ -568,7 +581,7 @@ describe('PayPal', () => {
     it('rejects an empty captureId before sending any request', async () => {
       const client = new MockPayPal({ auth: TEST_AUTH });
       const error = await asserts.assertRejects(
-        () => client.refundCapture(''),
+        () => client.createRefund(''),
         PayPalError,
       );
       asserts.assertEquals(
@@ -582,7 +595,7 @@ describe('PayPal', () => {
       const client = new MockPayPal({ auth: TEST_AUTH });
       const error = await asserts.assertRejects(
         () =>
-          client.refundCapture('3C679366HH908993F', {
+          client.createRefund('3C679366HH908993F', {
             // deno-lint-ignore no-explicit-any
             amount: { currency_code: 'USD', value: 'ten' } as any,
           }),

@@ -448,6 +448,33 @@ server (the WebSocket mock server) are skipped by it.
 - Formatting/lint are enforced by `deno fmt`/`deno lint` (root `deno.json`) —
   don't hand-format against them.
 
+### Endpoint method names
+
+Connects in the same category share their **verbs**, so moving from one
+payment connect to another reads the same. The **nouns** stay the vendor's
+own (a Stripe `PaymentIntent`, a PayPal `Order`, a Paddle `Transaction`), so
+the names still match the vendor's docs.
+
+| Operation                         | Name                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Create / read / change one record | `createX`, `getX`, `updateX` (never `retrieveX`, `fetchX`)                                                 |
+| One page of a list                | `listXs(options?)`                                                                                         |
+| Every page, as an async generator | `listAllXs(options?)`                                                                                      |
+| Read one record by a natural key  | `getXByCode`, `getXByEmail`, …                                                                             |
+| Search the vendor can't filter on | `findXsByMetadata` (or the vendor's field name)                                                            |
+| Hard delete                       | `deleteX`                                                                                                  |
+| Soft delete, and its undo         | `archiveX`, `unarchiveX`                                                                                   |
+| Refund                            | `createRefund`, `getRefund`, `listRefunds`                                                                 |
+| "Has the money arrived?"          | `isPaid(id)`                                                                                               |
+| Subscription lifecycle            | `cancelSubscription`, `pauseSubscription`, `resumeSubscription`, `changePlan`, `undoScheduledCancellation` |
+| Webhook check                     | `verifyWebhook(options)`                                                                                   |
+| Sandbox or live                   | an `environment` getter (Dodo keeps its own `mode`)                                                        |
+
+A vendor-specific operation with no shared verb (`captureOrder`,
+`chargeSubscription`) keeps the vendor's name. When an existing method is
+renamed to fit, keep the old name as a `@deprecated` alias that delegates
+to the new one, so a minor release doesn't break callers.
+
 ## Tests
 
 - Prefer live tests against the vendor when credentials and a stable sandbox or

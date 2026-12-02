@@ -182,7 +182,7 @@ describe('Stripe', () => {
     });
     client.setResponse(validPaymentIntent, 200);
 
-    await client.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g');
+    await client.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g');
 
     // Computed independently of RESTler's own `_base64Utf8` (rather than
     // reusing it) so this assertion actually checks the encoding rather
@@ -345,14 +345,26 @@ describe('Stripe', () => {
     });
   });
 
-  describe('retrievePaymentIntent', () => {
+  describe('getPaymentIntent', () => {
+    it('is still reachable under its deprecated name retrievePaymentIntent', async () => {
+      const client = new MockStripe({
+        auth: { type: 'BASIC', username: 'sk_test_abc123', password: '' },
+      });
+      client.setResponse(validPaymentIntent, 200);
+
+      const intent = await client.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g');
+
+      asserts.assertEquals(client.request?.method, 'GET');
+      asserts.assertEquals(intent.id, validPaymentIntent.id);
+    });
+
     it('sends a bare GET with no body', async () => {
       const client = new MockStripe({
         auth: { type: 'BASIC', username: 'sk_test_abc123', password: '' },
       });
       client.setResponse(validPaymentIntent, 200);
 
-      const intent = await client.retrievePaymentIntent(
+      const intent = await client.getPaymentIntent(
         'pi_3Nx0aB2c3D4e5F6g',
       );
 
@@ -372,7 +384,7 @@ describe('Stripe', () => {
       client.setResponse(validPaymentIntent, 200);
 
       await asserts.assertRejects(
-        () => client.retrievePaymentIntent('cus_abc123'),
+        () => client.getPaymentIntent('cus_abc123'),
         StripeError,
         'failed local validation',
       );
@@ -650,7 +662,7 @@ describe('Stripe — path safety', () => {
       });
       client.setResponse(validPaymentIntent, 200);
       await asserts.assertRejects(
-        () => client.retrievePaymentIntent(id),
+        () => client.getPaymentIntent(id),
         StripeError,
       );
       asserts.assertEquals(client.request, undefined);
@@ -662,7 +674,7 @@ describe('Stripe — path safety', () => {
       auth: { type: 'BASIC', username: 'sk_test_abc123', password: '' },
     });
     client.setResponse(validPaymentIntent, 200);
-    await client.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g');
+    await client.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g');
     asserts.assert(
       client.request!.url.endsWith('/v1/payment_intents/pi_3Nx0aB2c3D4e5F6g'),
     );
@@ -869,7 +881,7 @@ describe('Stripe — transport failures', () => {
           reject(init.signal!.reason));
       });
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent(ID),
+      () => c.getPaymentIntent(ID),
       StripeError,
     );
     asserts.assertEquals(err.code, 'TIMEOUT');
@@ -881,7 +893,7 @@ describe('Stripe — transport failures', () => {
     const c = new MockStripe({ auth: AUTH });
     c['_fetch'] = () => Promise.reject(new TypeError('error sending request'));
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent(ID),
+      () => c.getPaymentIntent(ID),
       StripeError,
     );
     asserts.assertEquals(err.code, 'NETWORK_ERROR');
@@ -898,7 +910,7 @@ describe('Stripe — transport failures', () => {
       500,
     );
     const outage = await asserts.assertRejects(
-      () => c.retrievePaymentIntent(ID),
+      () => c.getPaymentIntent(ID),
       StripeError,
     );
     asserts.assertEquals(outage.code, 'SERVICE_UNAVAILABLE');
@@ -914,7 +926,7 @@ describe('Stripe — transport failures', () => {
       401,
     );
     const refusal = await asserts.assertRejects(
-      () => c.retrievePaymentIntent(ID),
+      () => c.getPaymentIntent(ID),
       StripeError,
     );
     asserts.assertEquals(refusal.code, 'AUTHENTICATION_ERROR');
@@ -959,7 +971,7 @@ describe('Stripe — maxRetryWait (RESTler rate-limit retry)', () => {
   it('waits the hinted time, retries once, then surfaces RATE_LIMITED with retried: true', async () => {
     const { c, slept, calls } = throttled(60, '1');
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
+      () => c.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
       StripeError,
     );
     asserts.assertEquals(err.code, 'RATE_LIMITED');
@@ -973,7 +985,7 @@ describe('Stripe — maxRetryWait (RESTler rate-limit retry)', () => {
   it('throws RATE_LIMITED immediately with retried: false when the hint exceeds maxRetryWait', async () => {
     const { c, slept, calls } = throttled(5, '120');
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
+      () => c.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
       StripeError,
     );
     asserts.assertEquals(err.code, 'RATE_LIMITED');
@@ -992,7 +1004,7 @@ describe('Stripe — unrecognised error responses', () => {
     });
     c.setResponse({ unexpected: true }, 418);
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
+      () => c.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
       StripeError,
     );
     asserts.assertEquals(err.code, 'RESPONSE_ERROR');
@@ -1012,7 +1024,7 @@ describe('Stripe — unrecognised error responses', () => {
       },
     }, 418);
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
+      () => c.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
       StripeError,
     );
     asserts.assertEquals(err.code, 'RESPONSE_ERROR');
@@ -1034,7 +1046,7 @@ describe('Stripe — a 429 without the vendor envelope', () => {
         }),
       );
     const err = await asserts.assertRejects(
-      () => c.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
+      () => c.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g'),
       StripeError,
     );
     asserts.assertEquals(err.code, 'RATE_LIMITED');

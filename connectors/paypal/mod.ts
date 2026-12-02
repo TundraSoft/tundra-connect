@@ -43,7 +43,7 @@
  * console.log(capture?.id, capture?.status); // e.g. '3C67...', 'COMPLETED'
  *
  * // Refund it later, in full or in part.
- * await client.refundCapture(capture!.id, {
+ * await client.createRefund(capture!.id, {
  *   amount: { currency_code: 'USD', value: '5.00' },
  *   note_to_payer: 'Partial refund for damaged item',
  * });

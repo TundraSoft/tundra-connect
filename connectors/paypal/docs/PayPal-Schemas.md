@@ -57,7 +57,7 @@ const [error, money] = MoneySchemaObject.safeParse({
 ## `Refund.ts`
 
 - **`RefundRequestSchema`/`RefundRequestSchemaObject`** —
-  `refundCapture`'s request body: `{ amount?, note_to_payer? }`. Omitting
+  `createRefund`'s request body: `{ amount?, note_to_payer? }`. Omitting
   `amount` requests a full refund.
 - **`RefundSchema`/`RefundSchemaObject`** — the response:
   `{ id, status, amount?, note_to_payer?, links? }`. `status` is one of

@@ -56,12 +56,16 @@ transient `TIMEOUT` / `NETWORK_ERROR` when it can't be reached).
 
 ## Endpoints
 
-| Method                               | Endpoint                                 | Result                             |
-| ------------------------------------ | ---------------------------------------- | ---------------------------------- |
-| `createOrder(request)`               | `POST /v2/checkout/orders`               | The created order                  |
-| `getOrder(orderId)`                  | `GET /v2/checkout/orders/{id}`           | The order's current state          |
-| `captureOrder(orderId)`              | `POST /v2/checkout/orders/{id}/capture`  | The order, with captures populated |
-| `refundCapture(captureId, request?)` | `POST /v2/payments/captures/{id}/refund` | The refund                         |
+| Method                              | Endpoint                                 | Result                             |
+| ----------------------------------- | ---------------------------------------- | ---------------------------------- |
+| `createOrder(request)`              | `POST /v2/checkout/orders`               | The created order                  |
+| `getOrder(orderId)`                 | `GET /v2/checkout/orders/{id}`           | The order's current state          |
+| `captureOrder(orderId)`             | `POST /v2/checkout/orders/{id}/capture`  | The order, with captures populated |
+| `createRefund(captureId, request?)` | `POST /v2/payments/captures/{id}/refund` | The refund                         |
+
+`refundCapture(captureId, request?)` still works but is deprecated: it is
+the old name for `createRefund`, renamed so every payment connect refunds
+with `createRefund`.
 
 ```ts
 const order = await client.createOrder({
@@ -76,7 +80,7 @@ const current = await client.getOrder(order.id);
 const captured = await client.captureOrder(order.id);
 const capture = captured.purchase_units[0]?.payments?.captures?.[0];
 
-await client.refundCapture(capture!.id, {
+await client.createRefund(capture!.id, {
   amount: { currency_code: 'USD', value: '5.00' },
   note_to_payer: 'Partial refund',
 });
@@ -120,9 +124,9 @@ await client.refundCapture(capture!.id, {
   `createOrder`.
 - Response: the order, with `status` typically `'COMPLETED'` and
   `purchase_units[].payments.captures[]` populated — read a capture's `id`
-  off there to pass to `refundCapture`.
+  off there to pass to `createRefund`.
 
-### `refundCapture(captureId, request?)`
+### `createRefund(captureId, request?)`
 
 - `request.amount` — optional; omit for a full refund of the capture.
 - `request.note_to_payer` — optional reason shown to the payer.
@@ -176,7 +180,7 @@ Comparison is constant-time via `@tundralibs/crypt`. Treat `WEBHOOK_SIGNATURE_IN
 
 ## Idempotency
 
-`createOrder`, `captureOrder` and `refundCapture` accept a trailing `IdempotentRequestOptions`:
+`createOrder`, `captureOrder` and `createRefund` accept a trailing `IdempotentRequestOptions`:
 
 ```ts
 const key = PayPal.newIdempotencyKey(); // a ULID from @tundralibs/id

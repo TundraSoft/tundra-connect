@@ -243,7 +243,7 @@ export type VerifyWebhookOptions = {
  *   automatic_payment_methods: { enabled: true },
  * });
  *
- * const retrieved = await client.retrievePaymentIntent(intent.id);
+ * const retrieved = await client.getPaymentIntent(intent.id);
  *
  * const customer = await client.createCustomer({ email: 'jenny@example.com' });
  * ```
@@ -333,7 +333,7 @@ export class Stripe extends RESTler<StripeOptions> {
   }
 
   /**
-   * Retrieve a PaymentIntent by id
+   * Get a PaymentIntent by id
    *
    * `GET /payment_intents/{id}`
    *
@@ -346,11 +346,11 @@ export class Stripe extends RESTler<StripeOptions> {
    *
    * @example
    * ```typescript
-   * const intent = await client.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g');
+   * const intent = await client.getPaymentIntent('pi_3Nx0aB2c3D4e5F6g');
    * console.log(intent.status);
    * ```
    */
-  public async retrievePaymentIntent(id: string): Promise<PaymentIntentSchema> {
+  public async getPaymentIntent(id: string): Promise<PaymentIntentSchema> {
     const [error, parsedId] = paymentIntentIdGuard.safeParse(id);
     if (error || !parsedId) {
       throw new StripeError('INVALID_REQUEST', {
@@ -366,6 +366,27 @@ export class Stripe extends RESTler<StripeOptions> {
       },
       PaymentIntentSchemaObject,
     );
+  }
+
+  /**
+   * Old name for {@link getPaymentIntent}, kept so existing code keeps
+   * working.
+   *
+   * @deprecated Use {@link getPaymentIntent}. Every payment connect reads a
+   * record with `get…`; this alias will be removed in a future major
+   * version.
+   *
+   * @throws {StripeError} as {@link getPaymentIntent}.
+   *
+   * @example
+   * ```typescript
+   * const intent = await client.retrievePaymentIntent('pi_3Nx0aB2c3D4e5F6g');
+   * ```
+   */
+  public async retrievePaymentIntent(
+    id: string,
+  ): Promise<PaymentIntentSchema> {
+    return await this.getPaymentIntent(id);
   }
 
   /**

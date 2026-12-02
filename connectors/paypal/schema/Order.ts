@@ -286,7 +286,7 @@ export type CaptureStatus =
  * returned in `purchase_units[].payments.captures[]` after a capture.
  */
 export type CaptureSchema = {
-  /** PayPal-generated ID for the captured payment — pass to `refundCapture`. */
+  /** PayPal-generated ID for the captured payment — pass to `createRefund`. */
   id: string;
   /** Status of the captured payment. */
   status: CaptureStatus;
@@ -328,7 +328,7 @@ export const CaptureSchemaObject: BaseGuardian<CaptureSchema> = _captureSchema;
  * Type definition for PayPal's `payment_collection` object, scoped to
  * `captures` — the `authorizations`/`refunds` arrays PayPal also documents
  * on this object are out of this connect's v1 scope (no `authorizeOrder`
- * method is implemented, and refunds are read from `refundCapture`'s own
+ * method is implemented, and refunds are read from `createRefund`'s own
  * return value, not read back off the order).
  */
 export type PaymentCollectionSchema = {
