@@ -470,6 +470,9 @@ the names still match the vendor's docs.
 | Webhook check                     | `verifyWebhook(options)`                                                                                   |
 | Sandbox or live                   | an `environment` getter (Dodo keeps its own `mode`)                                                        |
 
+Errors follow the same rule: every payment connect's error class has typed
+`vendorCode` and `status` getters next to `code` and `transient`.
+
 A vendor-specific operation with no shared verb (`captureOrder`,
 `chargeSubscription`) keeps the vendor's name. When an existing method is
 renamed to fit, keep the old name as a `@deprecated` alias that delegates
