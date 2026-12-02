@@ -25,6 +25,7 @@ on:
         type: choice
         options:
           # workspace:publish-paths:start
+          - connectors/affonso
           - connectors/algolia
           - connectors/aviationweather
           - connectors/azure-blob

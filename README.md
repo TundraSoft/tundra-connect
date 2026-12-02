@@ -33,6 +33,8 @@ failures surface as one typed error class per vendor.
   runs), aviationweather.gov METAR, SPECI and TAF reports
 - **Energy:** U.S. EIA open data (WTI and Brent spot prices, weekly
   petroleum stocks)
+- **Affiliate marketing:** Affonso (affiliates, referrals, commissions,
+  payouts, server-side conversion tracking)
 - **URL safety:** Google Web Risk, URLhaus (abuse.ch)
 - **Analytics:** Google Analytics 4 server-side events (Measurement Protocol)
 - **Cloudflare platform:** DNS records and zones, Workers KV from outside a
@@ -51,6 +53,7 @@ CI-verified).
 
 ## 📦 Connects
 
+- **[Affonso](./connectors/affonso/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/affonso)](https://jsr.io/@tundraconnect/affonso) — Typed Affonso affiliate-marketing API client: manage affiliates, referrals, commissions, bonuses, payouts and coupons, track clicks, signups and conversions server-side, sign affiliates into the portal, and verify webhook signatures.
 - **[Algolia](./connectors/algolia/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/algolia)](https://jsr.io/@tundraconnect/algolia) — Typed Algolia Search client: search, save, fetch, delete and browse index records, and wait for indexing tasks to finish.
 - **[AviationWeather](./connectors/aviationweather/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/aviationweather)](https://jsr.io/@tundraconnect/aviationweather) — Typed aviationweather.gov Data API client for Deno, Bun, Node.js and Cloudflare Workers: METAR and SPECI observations, TAFs and the bulk METAR cache, with raw report text and the exact remark T-group temperatures.
 - **[AzureBlob](./connectors/azure-blob/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/azure-blob)](https://jsr.io/@tundraconnect/azure-blob) — Typed Azure Blob Storage client with Shared Key or SAS auth: upload, download, list, inspect and delete blobs, including streamed block uploads and downloads for large files.

@@ -46,6 +46,18 @@
     }
   ],
   "packages": {
+    "connectors/affonso": {
+      "release-type": "node",
+      "component": "affonso",
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "deno.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
     "connectors/algolia": {
       "release-type": "node",
       "component": "algolia",

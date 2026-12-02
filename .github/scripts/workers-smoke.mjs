@@ -51,6 +51,8 @@ const q = (value) => JSON.stringify(value);
  * network access at all.
  */
 const SPECS = [
+  { dir: 'affonso', error: 'AffonsoError', make: `new lib.Affonso({ auth: { type: 'BEARER', token: 'sk_live_test' } })`, call: `c.getProgram()` },
+  { dir: 'affonso', error: 'AffonsoError', label: 'HMAC-SHA256 webhook', webhook: 'WEBHOOK_SIGNATURE_INVALID', make: `new lib.Affonso({ auth: { type: 'BEARER', token: 'sk_live_test' } })`, call: `c.verifyWebhook({ payload: '{"id":"evt_1"}', headers: { 'x-affonso-timestamp': String(Math.floor(Date.now() / 1000)), 'x-affonso-signature': 'ab'.repeat(32) }, secret: '0123456789abcdef'.repeat(4) })` },
   { dir: 'algolia', error: 'AlgoliaError', make: `new lib.Algolia({ auth: { type: 'CUSTOM', applicationId: 'TESTAPPID', apiKey: 'test-api-key' } })`, call: `c.getObject('products', '1')` },
   { dir: 'azure-blob', error: 'AzureBlobError', label: 'Shared Key', make: `new lib.AzureBlob({ auth: { type: 'CUSTOM', account: 'devstoreaccount1', accountKey: 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==' } })`, call: `c.listObjects({ bucket: 'my-container' })` },
   { dir: 'azure-blob', error: 'AzureBlobError', label: 'streamed download', make: `new lib.AzureBlob({ auth: { type: 'CUSTOM', account: 'devstoreaccount1', accountKey: 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==' } })`, call: `c.getObjectStream({ bucket: 'my-container', key: 'k' })` },

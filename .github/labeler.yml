@@ -12,6 +12,9 @@ documentation:
   - changed-files:
       - any-glob-to-any-file: ['**/README.md', '**/CHANGELOG.md']
 
+'connector: affonso':
+  - changed-files:
+      - any-glob-to-any-file: connectors/affonso/**
 'connector: algolia':
   - changed-files:
       - any-glob-to-any-file: connectors/algolia/**
