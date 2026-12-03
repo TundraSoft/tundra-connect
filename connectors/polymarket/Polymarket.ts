@@ -376,7 +376,7 @@ export type GetMarketsOptions = {
   startDateMax?: string;
   /** Server-side filter to exact condition ids. */
   conditionIds?: string[];
-  /** Position system: `'v2'` lists only Polymarket Protocol V2 markets — Gamma leaves them out of an unfiltered listing. */
+  /** Position system: `'v1'` lists only ConditionalTokens markets, `'v2'` only Polymarket Protocol V2 markets. Unfiltered, Gamma returns both. */
   version?: 'v1' | 'v2';
   /** `'keyset'` pagination cursor from a previous call's {@link GetMarketsResult.nextCursor}. */
   cursor?: string;
