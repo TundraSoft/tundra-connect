@@ -25,7 +25,7 @@
   "connectors/openweathermap": "0.2.1",
   "connectors/paddle": "0.2.0",
   "connectors/paypal": "0.4.0",
-  "connectors/polymarket": "0.4.1",
+  "connectors/polymarket": "0.4.2",
   "connectors/pyth": "0.1.1",
   "connectors/razorpay": "0.3.0",
   "connectors/resend": "0.2.1",

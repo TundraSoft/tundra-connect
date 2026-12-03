@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.2](https://github.com/TundraSoft/tundra-connect/compare/polymarket-v0.4.1...polymarket-v0.4.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **polymarket:** live up/down markets are now Protocol V2 ([075c31f](https://github.com/TundraSoft/tundra-connect/commit/075c31f5e3f7b621c1a41fda611f37246b651e5a))
+
+
+### Documentation
+
+* **polymarket:** unfiltered getMarkets now returns v2 markets too ([6e7dd9b](https://github.com/TundraSoft/tundra-connect/commit/6e7dd9b3047db3df57ef71548db1ea41209cff2c))
+
 ## [0.4.1](https://github.com/TundraSoft/tundra-connect/compare/polymarket-v0.4.0...polymarket-v0.4.1) (2026-12-02)
 
 
