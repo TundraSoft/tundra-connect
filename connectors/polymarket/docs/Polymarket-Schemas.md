@@ -95,21 +95,21 @@ The socket event payloads (`event.data`). Every key is camelCased (unknown
 ones too), decimal and timestamp strings become numbers, and
 `.passthrough()` keeps every field the venue sends.
 
-| Schema                                  | Message                     | Notes                                                                                    |
-| --------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `PolymarketBookSchemaObject`            | market `book`               | Full-depth `bids`/`asks`; the initial snapshot also carries `tickSize`/`lastTradePrice`. |
-| `PolymarketPriceChangeSchemaObject`     | market `price_change`       | `priceChanges[]`; accepts the `changes` variant. `size` is the level's new size.         |
-| `PolymarketTickSizeChangeSchemaObject`  | market `tick_size_change`   |                                                                                          |
-| `PolymarketLastTradePriceSchemaObject`  | market `last_trade_price`   |                                                                                          |
-| `PolymarketBestBidAskSchemaObject`      | market `best_bid_ask`       |                                                                                          |
-| `PolymarketNewMarketSchemaObject`       | market `new_market`         | Many extra fields (description, tags, fees) pass through.                                |
-| `PolymarketMarketResolvedSchemaObject`  | market `market_resolved`    |                                                                                          |
-| `PolymarketUserOrderSchemaObject`       | user `order`                | `type` is `PLACEMENT`/`UPDATE`/`CANCELLATION`.                                           |
-| `PolymarketUserTradeSchemaObject`       | user `trade`                | A `null` `transaction_hash` becomes absent; `makerOrders` rows are camelCased.           |
-| `PolymarketPriceEnvelopeSchemaObject`   | PolyBolt envelope           | `seq`/`ts`/`dropped` must be real integers.                                              |
-| `PolymarketPriceUpdateSchemaObject`     | PolyBolt live price         | `fullAccuracyValue` keeps the exact decimal string; `source`, `marketStatus` (equity).   |
-| `PolymarketPriceSnapshotSchemaObject`   | PolyBolt snapshot batch     | Batch-level `source` and `marketStatus`.                                                 |
-| `PolymarketPriceBestBidAskSchemaObject` | PolyBolt `price.polymarket` |                                                                                          |
+| Schema                                  | Message                     | Notes                                                                                                                                                                      |
+| --------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PolymarketBookSchemaObject`            | market `book`               | Full-depth `bids`/`asks`; the initial snapshot also carries `tickSize`/`lastTradePrice` (`null` on a never-traded token — the venue sends `""`) and `version` (`v1`/`v2`). |
+| `PolymarketPriceChangeSchemaObject`     | market `price_change`       | `priceChanges[]`; accepts the `changes` variant. `size` is the level's new size.                                                                                           |
+| `PolymarketTickSizeChangeSchemaObject`  | market `tick_size_change`   |                                                                                                                                                                            |
+| `PolymarketLastTradePriceSchemaObject`  | market `last_trade_price`   |                                                                                                                                                                            |
+| `PolymarketBestBidAskSchemaObject`      | market `best_bid_ask`       |                                                                                                                                                                            |
+| `PolymarketNewMarketSchemaObject`       | market `new_market`         | Many extra fields (description, tags, fees) pass through.                                                                                                                  |
+| `PolymarketMarketResolvedSchemaObject`  | market `market_resolved`    |                                                                                                                                                                            |
+| `PolymarketUserOrderSchemaObject`       | user `order`                | `type` is `PLACEMENT`/`UPDATE`/`CANCELLATION`.                                                                                                                             |
+| `PolymarketUserTradeSchemaObject`       | user `trade`                | A `null` `transaction_hash` becomes absent; `makerOrders` rows are camelCased.                                                                                             |
+| `PolymarketPriceEnvelopeSchemaObject`   | PolyBolt envelope           | `seq`/`ts`/`dropped` must be real integers.                                                                                                                                |
+| `PolymarketPriceUpdateSchemaObject`     | PolyBolt live price         | `fullAccuracyValue` keeps the exact decimal string; `source`, `marketStatus` (equity).                                                                                     |
+| `PolymarketPriceSnapshotSchemaObject`   | PolyBolt snapshot batch     | Batch-level `source` and `marketStatus`.                                                                                                                                   |
+| `PolymarketPriceBestBidAskSchemaObject` | PolyBolt `price.polymarket` |                                                                                                                                                                            |
 
 See [Sockets](Polymarket-Sockets.md) for the events that carry them.
 
