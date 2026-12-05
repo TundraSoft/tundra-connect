@@ -32,6 +32,71 @@ describe('MarketChannel schemas', () => {
     assertEquals((book as Record<string, unknown>).brandNewField, 'kept');
   });
 
+  it('book: an untraded token\'s last_trade_price "" is null, and version is typed', () => {
+    // Live shape, 2026-12-05: most books on never-traded markets.
+    const [error, book] = PolymarketBookSchemaObject.safeParse({
+      event_type: 'book',
+      market: '0x01eb',
+      asset_id: '8687',
+      timestamp: '1796487268279',
+      hash: '0x9f2c',
+      bids: [],
+      asks: [{ price: '0.99', size: '765.39' }],
+      tick_size: '0.01',
+      last_trade_price: '',
+      version: 'v2',
+    });
+    assertEquals(error, null);
+    assertEquals(book?.lastTradePrice, null);
+    assertEquals(book?.tickSize, 0.01);
+    assertEquals(book?.version, 'v2');
+  });
+
+  it('price_change / last_trade_price: blank optional numbers are null', () => {
+    const [error, change] = PolymarketPriceChangeSchemaObject.safeParse({
+      event_type: 'price_change',
+      market: '0xm',
+      timestamp: ts,
+      price_changes: [{
+        asset_id: '1',
+        price: '0.3',
+        size: '0',
+        side: 'SELL',
+        hash: 'h',
+        best_bid: '',
+        best_ask: '0.31',
+      }],
+    });
+    assertEquals(error, null);
+    assertEquals(change?.priceChanges[0]?.bestBid, null);
+    assertEquals(change?.priceChanges[0]?.bestAsk, 0.31);
+    const [tradeError, trade] = PolymarketLastTradePriceSchemaObject.safeParse({
+      event_type: 'last_trade_price',
+      market: '0xm',
+      asset_id: '1',
+      price: '0.5',
+      size: '1',
+      side: 'BUY',
+      fee_rate_bps: '',
+      timestamp: ts,
+    });
+    assertEquals(tradeError, null);
+    assertEquals(trade?.feeRateBps, null);
+  });
+
+  it('book: a blank level price is still invalid', () => {
+    const [error] = PolymarketBookSchemaObject.safeParse({
+      event_type: 'book',
+      market: '0xm',
+      asset_id: '1',
+      timestamp: ts,
+      hash: 'h',
+      bids: [{ price: '', size: '1' }],
+      asks: [],
+    });
+    assert(error);
+  });
+
   it('book: rejects a non-numeric level', () => {
     const [error] = PolymarketBookSchemaObject.safeParse({
       event_type: 'book',

@@ -11,13 +11,16 @@ const [error, market] = GammaMarketSchemaObject.safeParse(rawResponse);
 
 ## Gamma
 
-| Schema                              | Endpoint                                     | Notes                                                                                                                                                                                                                                                           |
-| ----------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GammaMarketSchemaObject`           | `/markets/*`, `/markets/slug/{slug}`         | `.passthrough()` — unmodeled vendor fields survive on the parsed object. `outcomes`/`outcomePrices`/`clobTokenIds` accept either a JSON-encoded string or a native array (Gamma serializes both ways, observed in the wild) and always normalize to `string[]`. |
-| `GammaMarketListSchemaObject`       | `/markets` (legacy)                          | A bare array of `GammaMarketSchemaObject` entries.                                                                                                                                                                                                              |
-| `GammaMarketKeysetPageSchemaObject` | `/markets/keyset`                            | `{ markets, nextCursor? }` — the keyset endpoint wraps its page in an object, unlike legacy's bare array.                                                                                                                                                       |
-| `FeeScheduleSchemaObject`           | (nested in `GammaMarket.feeSchedule`)        | `{ rate, exponent, takerOnly?, rebateRate? }` — the only input `estimateFees()` reads.                                                                                                                                                                          |
-| `CryptoMarketConfigSchemaObject`    | (nested in `GammaMarket.cryptoMarketConfig`) | Up/down markets: `asset`, `duration`, `twapEnabled`, `twapLookbackSeconds` (absent on non-TWAP markets such as `xag`).                                                                                                                                          |
+| Schema                                     | Endpoint                                     | Notes                                                                                                                                                                                                                                                           |
+| ------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GammaMarketSchemaObject`                  | `/markets/*`, `/markets/slug/{slug}`         | `.passthrough()` — unmodeled vendor fields survive on the parsed object. `outcomes`/`outcomePrices`/`clobTokenIds` accept either a JSON-encoded string or a native array (Gamma serializes both ways, observed in the wild) and always normalize to `string[]`. |
+| `GammaMarketListSchemaObject`              | `/markets` (legacy)                          | A bare array of `GammaMarketSchemaObject` entries.                                                                                                                                                                                                              |
+| `GammaMarketKeysetPageSchemaObject`        | `/markets/keyset`                            | `{ markets, nextCursor? }` — the keyset endpoint wraps its page in an object, unlike legacy's bare array.                                                                                                                                                       |
+| `FeeScheduleSchemaObject`                  | (nested in `GammaMarket.feeSchedule`)        | `{ rate, exponent, takerOnly?, rebateRate? }` — the only input `estimateFees()` reads.                                                                                                                                                                          |
+| `CryptoMarketConfigSchemaObject`           | (nested in `GammaMarket.cryptoMarketConfig`) | Up/down markets: `asset`, `duration`, `twapEnabled`, `twapLookbackSeconds` (absent on non-TWAP markets such as `xag`).                                                                                                                                          |
+| `GammaMarketEventSchemaObject`             | (nested in `GammaMarket.events`)             | The parent event: `id`, `slug`, `seriesSlug`, `startTime`, `closed`, `eventMetadata` — everything else passes through.                                                                                                                                          |
+| `GammaEventMetadataSchemaObject`           | (nested in `events[].eventMetadata`)         | Open bag. Up/down events: `priceToBeat` (set once the window starts) and `finalPrice` (once resolved) — the Chainlink 60 s TWAP at start and end, as JSON numbers (float precision). Not in the vendor's spec.                                                  |
+| `GammaMarketClarificationListSchemaObject` | `GET /market-clarifications`                 | A bare array; every field but `id` nullable.                                                                                                                                                                                                                    |
 
 `GammaMarket` also types the fee fields (`feesEnabled`, `feeSchedule`,
 `feeType`, `takerBaseFee`/`makerBaseFee`), `cryptoMarketConfig`,
@@ -58,16 +61,17 @@ before that field's own type check — verified empirically against
 Every v2 payload is snake_case on the wire; these schemas camelCase every
 key (modelled or not) and pass unmodelled fields through.
 
-| Schema                           | Endpoint              | Notes                                                                                                                 |
-| -------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `DataPositionsPageSchemaObject`  | `GET /v2/positions`   | `{ data: DataPosition[], pagination }`. Economics required; Gamma/profile enrichment (`title`, `icon`, …) optional.   |
-| `DataPositionSchemaObject`       | one positions row     | `currentSize` is the holding, `totalSize` lifetime buys; `entryCostUsdc` fee-exclusive, `entryFeesUsdc` on top.       |
-| `DataValueSchemaObject`          | `GET /v2/value`       | Unwraps `data` to `{ proxyWallet, value }`.                                                                           |
-| `DataActivityPageSchemaObject`   | `GET /v2/activity`    | `{ data: DataActivity[], pagination }`; each row is a `DataActivitySchemaObject`. `isCombo` only on combo trade rows. |
-| `DataTradesPageSchemaObject`     | `GET /v2/trades`      | `{ data: DataTrade[], pagination }`; each row is a `DataTradeSchemaObject`.                                           |
-| `DataTokenListSchemaObject`      | `GET /v2/tokens`      | Unwraps `data`; `structuralConditionId`, `finalPrice`, `clobIndex`, … may be `null`.                                  |
-| `DataResolutionListSchemaObject` | `GET /v2/resolutions` | Unwraps `data`; `expectedSettlementTime`/`settlementTimeBasis` only while an estimate applies.                        |
-| `DataPaginationSchemaObject`     | `pagination` block    | `{ hasMore, limit, nextCursor: string \| null, offset }`.                                                             |
+| Schema                                  | Endpoint                     | Notes                                                                                                                                            |
+| --------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DataPositionsPageSchemaObject`         | `GET /v2/positions`          | `{ data: DataPosition[], pagination }`. Economics required; Gamma/profile enrichment (`title`, `icon`, …) optional.                              |
+| `DataPositionSchemaObject`              | one positions row            | `currentSize` is the holding, `totalSize` lifetime buys; `entryCostUsdc` fee-exclusive, `entryFeesUsdc` on top.                                  |
+| `DataPositionsSnapshotPageSchemaObject` | `GET /v2/positions/snapshot` | `{ data: DataSnapshotPosition[], summary?, pagination }`; `avgPrice`/`costBasis` include entry fees (unlike `/v2/positions`).                    |
+| `DataValueSchemaObject`                 | `GET /v2/value`              | Unwraps `data` to `{ proxyWallet, value }`.                                                                                                      |
+| `DataActivityPageSchemaObject`          | `GET /v2/activity`           | `{ data: DataActivity[], pagination }`; each row is a `DataActivitySchemaObject`. `isCombo` only on combo trade rows.                            |
+| `DataTradesPageSchemaObject`            | `GET /v2/trades`             | `{ data: DataTrade[], pagination }`; each row is a `DataTradeSchemaObject`.                                                                      |
+| `DataTokenListSchemaObject`             | `GET /v2/tokens`             | Unwraps `data`; `structuralConditionId`, `finalPrice`, `clobIndex`, … may be `null`.                                                             |
+| `DataResolutionListSchemaObject`        | `GET /v2/resolutions`        | Unwraps `data`; `expectedSettlementTime`/`settlementTimeBasis` only while an estimate applies. Protocol V2 rows add `uma` (`DataResolutionUma`). |
+| `DataPaginationSchemaObject`            | `pagination` block           | `{ hasMore, limit, nextCursor: string \| null, offset }`.                                                                                        |
 
 ## Relayer
 
@@ -91,21 +95,21 @@ The socket event payloads (`event.data`). Every key is camelCased (unknown
 ones too), decimal and timestamp strings become numbers, and
 `.passthrough()` keeps every field the venue sends.
 
-| Schema                                  | Message                     | Notes                                                                                    |
-| --------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `PolymarketBookSchemaObject`            | market `book`               | Full-depth `bids`/`asks`; the initial snapshot also carries `tickSize`/`lastTradePrice`. |
-| `PolymarketPriceChangeSchemaObject`     | market `price_change`       | `priceChanges[]`; accepts the `changes` variant. `size` is the level's new size.         |
-| `PolymarketTickSizeChangeSchemaObject`  | market `tick_size_change`   |                                                                                          |
-| `PolymarketLastTradePriceSchemaObject`  | market `last_trade_price`   |                                                                                          |
-| `PolymarketBestBidAskSchemaObject`      | market `best_bid_ask`       |                                                                                          |
-| `PolymarketNewMarketSchemaObject`       | market `new_market`         | Many extra fields (description, tags, fees) pass through.                                |
-| `PolymarketMarketResolvedSchemaObject`  | market `market_resolved`    |                                                                                          |
-| `PolymarketUserOrderSchemaObject`       | user `order`                | `type` is `PLACEMENT`/`UPDATE`/`CANCELLATION`.                                           |
-| `PolymarketUserTradeSchemaObject`       | user `trade`                | A `null` `transaction_hash` becomes absent; `makerOrders` rows are camelCased.           |
-| `PolymarketPriceEnvelopeSchemaObject`   | PolyBolt envelope           | `seq`/`ts`/`dropped` must be real integers.                                              |
-| `PolymarketPriceUpdateSchemaObject`     | PolyBolt live price         | `fullAccuracyValue` keeps the exact decimal string; `source`, `marketStatus` (equity).   |
-| `PolymarketPriceSnapshotSchemaObject`   | PolyBolt snapshot batch     | Batch-level `source` and `marketStatus`.                                                 |
-| `PolymarketPriceBestBidAskSchemaObject` | PolyBolt `price.polymarket` |                                                                                          |
+| Schema                                  | Message                     | Notes                                                                                                                                                                      |
+| --------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PolymarketBookSchemaObject`            | market `book`               | Full-depth `bids`/`asks`; the initial snapshot also carries `tickSize`/`lastTradePrice` (`null` on a never-traded token — the venue sends `""`) and `version` (`v1`/`v2`). |
+| `PolymarketPriceChangeSchemaObject`     | market `price_change`       | `priceChanges[]`; accepts the `changes` variant. `size` is the level's new size.                                                                                           |
+| `PolymarketTickSizeChangeSchemaObject`  | market `tick_size_change`   |                                                                                                                                                                            |
+| `PolymarketLastTradePriceSchemaObject`  | market `last_trade_price`   |                                                                                                                                                                            |
+| `PolymarketBestBidAskSchemaObject`      | market `best_bid_ask`       |                                                                                                                                                                            |
+| `PolymarketNewMarketSchemaObject`       | market `new_market`         | Many extra fields (description, tags, fees) pass through.                                                                                                                  |
+| `PolymarketMarketResolvedSchemaObject`  | market `market_resolved`    |                                                                                                                                                                            |
+| `PolymarketUserOrderSchemaObject`       | user `order`                | `type` is `PLACEMENT`/`UPDATE`/`CANCELLATION`.                                                                                                                             |
+| `PolymarketUserTradeSchemaObject`       | user `trade`                | A `null` `transaction_hash` becomes absent; `makerOrders` rows are camelCased.                                                                                             |
+| `PolymarketPriceEnvelopeSchemaObject`   | PolyBolt envelope           | `seq`/`ts`/`dropped` must be real integers.                                                                                                                                |
+| `PolymarketPriceUpdateSchemaObject`     | PolyBolt live price         | `fullAccuracyValue` keeps the exact decimal string; `source`, `marketStatus` (equity).                                                                                     |
+| `PolymarketPriceSnapshotSchemaObject`   | PolyBolt snapshot batch     | Batch-level `source` and `marketStatus`.                                                                                                                                   |
+| `PolymarketPriceBestBidAskSchemaObject` | PolyBolt `price.polymarket` |                                                                                                                                                                            |
 
 See [Sockets](Polymarket-Sockets.md) for the events that carry them.
 

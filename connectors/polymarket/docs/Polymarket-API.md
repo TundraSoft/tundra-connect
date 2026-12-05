@@ -82,41 +82,43 @@ credential separate from the CLOB's L2 `apiCredentials`, required only for
 
 ## Endpoints
 
-| Method                               | Endpoint                                                        | Auth                                  | Result                                                    |
-| ------------------------------------ | --------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------- |
-| `getMarkets()`                       | `GET /markets` or `GET /markets/keyset`                         | none                                  | `{ markets, nextCursor? }`                                |
-| `getMarketBySlug()`                  | `GET /markets/slug/{slug}`                                      | none                                  | A `GammaMarket`, or `null` if not found                   |
-| `getVersion()`                       | `GET /version`                                                  | none                                  | The active CTF exchange version (1\|2), cached            |
-| `getTickSize()`                      | `GET /tick-size`                                                | none                                  | Minimum price tick for a token, cached                    |
-| `getNegRisk()`                       | `GET /neg-risk`                                                 | none                                  | Whether a token trades neg-risk, cached                   |
-| `getOrderbook()`                     | `GET /book`                                                     | none                                  | Aggregated bid/ask levels for one token                   |
-| `keepalive()`                        | `GET /`                                                         | none                                  | `boolean` — never throws                                  |
-| `deriveApiCredentials()`             | `POST /auth/api-key` (falls back to `GET /auth/derive-api-key`) | L1 (EIP-712)                          | `{ apiKey, secret, passphrase }`                          |
-| `getBalance()`                       | `GET /balance-allowance`                                        | L2 (HMAC)                             | Available pUSD (or shares of one token or V2 position)    |
-| `refreshBalance()`                   | `GET /balance-allowance/update`, then `GET /balance-allowance`  | L2 (HMAC)                             | The same reading, after the CLOB re-reads the chain       |
-| `getOrder()`                         | `GET /data/order/{id}`                                          | L2 (HMAC)                             | One order by id (its hash), in any state                  |
-| `getOpenOrders()`                    | `GET /data/orders`                                              | L2 (HMAC)                             | `{ data, nextCursor? }` of the account's orders           |
-| `getFills()`                         | `GET /data/trades`                                              | L2 (HMAC)                             | `{ data, nextCursor? }` of the account's fills            |
-| `submitOrder()`                      | `POST /order`                                                   | L2 (HMAC) + order signature (EIP-712) | Fill/no-match/rejection outcome                           |
-| `submitOrders()`                     | `POST /orders` (chunked at 15)                                  | L2 (HMAC) + order signature (EIP-712) | One outcome per input order, same order                   |
-| `prepareOrder()` / `prepareOrders()` | none (`GET /version` and `GET /neg-risk` when not passed)       | order signature (EIP-712)             | Signed `PreparedOrder`(s) with their `orderHash`, unsent  |
-| `submitPrepared()`                   | `POST /order`                                                   | L2 (HMAC)                             | Sends a prepared order exactly as signed                  |
-| `submitPreparedBatch()`              | `POST /orders` (chunked at 15)                                  | L2 (HMAC)                             | One outcome per prepared order, same order                |
-| `cancelOrder()`                      | `DELETE /order`                                                 | L2 (HMAC)                             | `{ canceled, notCanceled }`                               |
-| `cancelOrders()`                     | `DELETE /orders`                                                | L2 (HMAC)                             | `{ canceled, notCanceled }`                               |
-| `cancelMarketOrders()`               | `DELETE /cancel-market-orders`                                  | L2 (HMAC)                             | `{ canceled, notCanceled }`                               |
-| `cancelAllOrders()`                  | `DELETE /cancel-all`                                            | L2 (HMAC)                             | `{ canceled, notCanceled }`                               |
-| `getPositions()`                     | `GET /v2/positions` (Data API)                                  | none                                  | `{ data: DataPosition[], pagination }` with basis and PnL |
-| `getPortfolioValue()`                | `GET /v2/value` (Data API)                                      | none                                  | Total position value in USDC                              |
-| `getActivity()`                      | `GET /v2/activity` (Data API)                                   | none                                  | `{ data: DataActivity[], pagination }`                    |
-| `getTrades()`                        | `GET /v2/trades` (Data API)                                     | none                                  | `{ data: DataTrade[], pagination }`                       |
-| `getTokens()`                        | `GET /v2/tokens` (Data API)                                     | none                                  | `DataToken[]` — condition, outcome, settlement per token  |
-| `getResolutions()`                   | `GET /v2/resolutions` (Data API)                                | none                                  | `DataResolution[]` — lifecycle and settlement estimate    |
-| `split()`                            | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                             |
-| `merge()`                            | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                             |
-| `redeem()`                           | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                             |
-| `getRelayerTransaction()`            | `GET /transaction` (Relayer)                                    | Relayer API key                       | `RelayerTransaction` — `state`, `transactionHash`         |
-| `order()`                            | dispatches to one of the above by `request.action`              | (whichever the dispatched call needs) | `OrderResult`                                             |
+| Method                               | Endpoint                                                        | Auth                                  | Result                                                             |
+| ------------------------------------ | --------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| `getMarkets()`                       | `GET /markets` or `GET /markets/keyset`                         | none                                  | `{ markets, nextCursor? }`                                         |
+| `getMarketBySlug()`                  | `GET /markets/slug/{slug}`                                      | none                                  | A `GammaMarket`, or `null` if not found                            |
+| `getMarketClarifications()`          | `GET /market-clarifications`                                    | none                                  | `GammaMarketClarification[]` — settlement notes, one id per filter |
+| `getVersion()`                       | `GET /version`                                                  | none                                  | The active CTF exchange version (1\|2), cached                     |
+| `getTickSize()`                      | `GET /tick-size`                                                | none                                  | Minimum price tick for a token, cached                             |
+| `getNegRisk()`                       | `GET /neg-risk`                                                 | none                                  | Whether a token trades neg-risk, cached                            |
+| `getOrderbook()`                     | `GET /book`                                                     | none                                  | Aggregated bid/ask levels for one token                            |
+| `keepalive()`                        | `GET /`                                                         | none                                  | `boolean` — never throws                                           |
+| `deriveApiCredentials()`             | `POST /auth/api-key` (falls back to `GET /auth/derive-api-key`) | L1 (EIP-712)                          | `{ apiKey, secret, passphrase }`                                   |
+| `getBalance()`                       | `GET /balance-allowance`                                        | L2 (HMAC)                             | Available pUSD (or shares of one token or V2 position)             |
+| `refreshBalance()`                   | `GET /balance-allowance/update`, then `GET /balance-allowance`  | L2 (HMAC)                             | The same reading, after the CLOB re-reads the chain                |
+| `getOrder()`                         | `GET /data/order/{id}`                                          | L2 (HMAC)                             | One order by id (its hash), in any state                           |
+| `getOpenOrders()`                    | `GET /data/orders`                                              | L2 (HMAC)                             | `{ data, nextCursor? }` of the account's orders                    |
+| `getFills()`                         | `GET /data/trades`                                              | L2 (HMAC)                             | `{ data, nextCursor? }` of the account's fills                     |
+| `submitOrder()`                      | `POST /order`                                                   | L2 (HMAC) + order signature (EIP-712) | Fill/no-match/rejection outcome                                    |
+| `submitOrders()`                     | `POST /orders` (chunked at 15)                                  | L2 (HMAC) + order signature (EIP-712) | One outcome per input order, same order                            |
+| `prepareOrder()` / `prepareOrders()` | none (`GET /version` and `GET /neg-risk` when not passed)       | order signature (EIP-712)             | Signed `PreparedOrder`(s) with their `orderHash`, unsent           |
+| `submitPrepared()`                   | `POST /order`                                                   | L2 (HMAC)                             | Sends a prepared order exactly as signed                           |
+| `submitPreparedBatch()`              | `POST /orders` (chunked at 15)                                  | L2 (HMAC)                             | One outcome per prepared order, same order                         |
+| `cancelOrder()`                      | `DELETE /order`                                                 | L2 (HMAC)                             | `{ canceled, notCanceled }`                                        |
+| `cancelOrders()`                     | `DELETE /orders`                                                | L2 (HMAC)                             | `{ canceled, notCanceled }`                                        |
+| `cancelMarketOrders()`               | `DELETE /cancel-market-orders`                                  | L2 (HMAC)                             | `{ canceled, notCanceled }`                                        |
+| `cancelAllOrders()`                  | `DELETE /cancel-all`                                            | L2 (HMAC)                             | `{ canceled, notCanceled }`                                        |
+| `getPositions()`                     | `GET /v2/positions` (Data API)                                  | none                                  | `{ data: DataPosition[], pagination }` with basis and PnL          |
+| `getPositionsSnapshot()`             | `GET /v2/positions/snapshot` (Data API)                         | none                                  | `{ data, summary?, pagination }` — end-of-day positions            |
+| `getPortfolioValue()`                | `GET /v2/value` (Data API)                                      | none                                  | Total position value in USDC                                       |
+| `getActivity()`                      | `GET /v2/activity` (Data API)                                   | none                                  | `{ data: DataActivity[], pagination }`                             |
+| `getTrades()`                        | `GET /v2/trades` (Data API)                                     | none                                  | `{ data: DataTrade[], pagination }`                                |
+| `getTokens()`                        | `GET /v2/tokens` (Data API)                                     | none                                  | `DataToken[]` — condition, outcome, settlement per token           |
+| `getResolutions()`                   | `GET /v2/resolutions` (Data API)                                | none                                  | `DataResolution[]` — lifecycle and settlement estimate             |
+| `split()`                            | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                                      |
+| `merge()`                            | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                                      |
+| `redeem()`                           | `GET /relay-payload` + `POST /submit` (Relayer)                 | Relayer API key + EIP-191 signature   | `OrderResult`                                                      |
+| `getRelayerTransaction()`            | `GET /transaction` (Relayer)                                    | Relayer API key                       | `RelayerTransaction` — `state`, `transactionHash`                  |
+| `order()`                            | dispatches to one of the above by `request.action`              | (whichever the dispatched call needs) | `OrderResult`                                                      |
 
 `submitOrder()`/`submitOrders()`/`split()`/`merge()`/`redeem()`/`order()` all
 resolve to the same `OrderResult` shape — see
@@ -400,19 +402,20 @@ await client.cancelAllOrders();
 
 Three sources feed the portfolio view, and they differ in auth and units:
 
-| Method                | Source              | Auth | Notes                                                                                                                                                                                                                                                                       |
-| --------------------- | ------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getBalance()`        | CLOB                | L2   | pUSD collateral by default; `{ tokenId }` for the share balance of one outcome (`orderAsset(market, outcome)` for a Protocol V2 position). The vendor sends 6-decimal base units — `balance` is already divided (`125.5`), `balanceRaw` is the wire string (`'125500000'`). |
-| `refreshBalance()`    | CLOB                | L2   | Same options and result as `getBalance()`, after telling the CLOB to re-read the wallet's on-chain balance and allowances. Use it after a confirmed split/merge/redeem, a deposit or a new approval.                                                                        |
-| `getOrder(id)`        | CLOB `/data/order`  | L2   | One order by id (its `orderHash`) in any state — resting, matched or cancelled. Throws `NOT_FOUND` for an id the account never placed.                                                                                                                                      |
-| `getOpenOrders()`     | CLOB `/data/orders` | L2   | Cursor-paginated; filter by `market`, `assetId` or `id`. `expiration === 0` means GTC.                                                                                                                                                                                      |
-| `getFills()`          | CLOB `/data/trades` | L2   | Cursor-paginated; filter by `market`, `assetId`, `makerAddress`, `before`/`after` (Unix seconds). `traderSide` says whether you took or made.                                                                                                                               |
-| `getPositions()`      | Data API v2         | none | Keyed by wallet — defaults to `auth.funder`, pass `user` for any wallet (or `user: null` + one `condition` for a market's holders). `status` selects `OPEN`/`REDEEMABLE`/`REDEEMABLE_LOST`/`MERGEABLE`/`CLOSED`.                                                            |
-| `getPortfolioValue()` | Data API v2         | none | Total value in USDC (`0` for an empty wallet): holdings marked to market plus unresolved combos at cost. Equity = this + `getBalance().balance`.                                                                                                                            |
-| `getActivity()`       | Data API v2         | none | The wallet's trades, splits, merges, redeems (one row per outcome), rewards and rebates; filter by `type`, `condition`, `side`, `start`/`end`.                                                                                                                              |
-| `getTrades()`         | Data API v2         | none | The public fill feed by wallet, market or event (no `auth.funder` default); taker side only unless `takerOnly: false`.                                                                                                                                                      |
-| `getTokens()`         | Data API v2         | none | Up to 50 token ids, or every token of up to 10 conditions: condition, module, outcome, opposite token, `resolved`/`finalPrice`.                                                                                                                                             |
-| `getResolutions()`    | Data API v2         | none | By `questionId`, `condition` or `eventId`: status, disputes, payouts and `expectedSettlementTime` + `settlementTimeBasis` (an estimate, never a deadline).                                                                                                                  |
+| Method                   | Source              | Auth | Notes                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | ------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getBalance()`           | CLOB                | L2   | pUSD collateral by default; `{ tokenId }` for the share balance of one outcome (`orderAsset(market, outcome)` for a Protocol V2 position). The vendor sends 6-decimal base units — `balance` is already divided (`125.5`), `balanceRaw` is the wire string (`'125500000'`).                                                |
+| `refreshBalance()`       | CLOB                | L2   | Same options and result as `getBalance()`, after telling the CLOB to re-read the wallet's on-chain balance and allowances. Use it after a confirmed split/merge/redeem, a deposit or a new approval.                                                                                                                       |
+| `getOrder(id)`           | CLOB `/data/order`  | L2   | One order by id (its `orderHash`) in any state — resting, matched or cancelled. Throws `NOT_FOUND` for an id the account never placed.                                                                                                                                                                                     |
+| `getOpenOrders()`        | CLOB `/data/orders` | L2   | Cursor-paginated; filter by `market`, `assetId` (with `market` only) or `id`. `expiration === 0` means GTC.                                                                                                                                                                                                                |
+| `getFills()`             | CLOB `/data/trades` | L2   | Cursor-paginated; filter by `market`, `assetId`, `makerAddress`, `before`/`after` (Unix seconds). `traderSide` says whether you took or made.                                                                                                                                                                              |
+| `getPositions()`         | Data API v2         | none | Keyed by wallet — defaults to `auth.funder`, pass `user` for any wallet (or `user: null` + one `condition` for a market's holders). `status` selects `OPEN`/`REDEEMABLE`/`REDEEMABLE_LOST`/`MERGEABLE`/`CLOSED`. Rows carry `eventTitle`/`groupItemTitle`; `sortBy: 'AVG_PRICE'` is refused on `CLOSED`/`REDEEMABLE_LOST`. |
+| `getPositionsSnapshot()` | Data API v2         | none | A wallet's positions at the end of a closed UTC day (`date`, `YYYY-MM-DD`): size, fee-inclusive cost basis, the price at the cut and its `priceSource` (`settlement`/`mark`/`basis`), value; the day's totals in `summary` on the first page. One new walk per 30 s per client.                                            |
+| `getPortfolioValue()`    | Data API v2         | none | Total value in USDC (`0` for an empty wallet): holdings marked to market plus unresolved combos at cost. Equity = this + `getBalance().balance`.                                                                                                                                                                           |
+| `getActivity()`          | Data API v2         | none | The wallet's trades, splits, merges, redeems (one row per outcome), rewards and rebates; filter by `type`, `condition`, `side`, `start`/`end`.                                                                                                                                                                             |
+| `getTrades()`            | Data API v2         | none | The public fill feed by wallet, market or event (no `auth.funder` default); taker side only unless `takerOnly: false`.                                                                                                                                                                                                     |
+| `getTokens()`            | Data API v2         | none | Up to 50 token ids, or every token of up to 10 conditions: condition, module, outcome, opposite token, `resolved`/`finalPrice`.                                                                                                                                                                                            |
+| `getResolutions()`       | Data API v2         | none | By `questionId`, `condition` or `eventId`: status, disputes, payouts and `expectedSettlementTime` + `settlementTimeBasis` (an estimate, never a deadline); Protocol V2 markets add `uma` (state, cycle, proposal, dispute).                                                                                                |
 
 Every paginated Data API read returns `{ data, pagination }`: follow
 `pagination.nextCursor` until it is `null`, sending it as `cursor` with the
@@ -510,7 +513,7 @@ if (market) {
     price: 0.5,
     shares: 100,
   });
-  // crypto (rate 0.07, takerOnly, rebateRate 0.2): 1.75, 0, 0.35
+  // BTC 5m/15m up/down (rate 0.05, takerOnly, rebateRate 0.2): 1.25, 0, 0.25
 }
 ```
 
@@ -522,6 +525,18 @@ never assumes one. A market without a schedule, or with
 nothing and earns `rebateRate` of the taker fee (paid daily from a pool, so
 per fill it is an estimate). A BUY's fee is extra collateral spent; a
 SELL's is deducted from proceeds.
+
+Live schedules as of 2026-12-05: BTC 5-minute and 15-minute up/down
+`rate: 0.05` (`feeType: 'crypto_btc_5m_15m_fees'`), other crypto
+`rate: 0.01` (`crypto_fees_v2`) — read them from the market, never from
+here. `estimateFees()` gives the list price only. Since 2026-11-20
+Polymarket also pays **account-level** rebates that it cannot see: taker
+rebates by 30-day weighted-volume tier (Gold 10% … Onyx 60% of taker
+fees) and maker rebates by 30-day maker-volume tier (0–15%). Those
+depend on your account's tier and rolling volume, not on `feeSchedule`,
+and are paid out later; reconcile them from `getActivity({ type:
+['MAKER_REBATE', 'TAKER_REBATE'] })`. The market's `rebateRate` is the
+market-level maker share, separate from those tiers.
 
 ### `OrderResult` — one shape for every action
 

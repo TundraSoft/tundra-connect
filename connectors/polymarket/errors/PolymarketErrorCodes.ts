@@ -61,6 +61,8 @@ export const PolymarketErrorCodes = {
     'A ${feed} `${venueType}` message did not match the expected schema.',
   SOCKET_VENUE_ERROR:
     'Polymarket reported an error on the ${feed} socket: ${detail}',
+  SOCKET_SUBSCRIPTION_REFUSED:
+    'Polymarket refused a ${feed} subscription on ${channel} (${venueCode}): ${detail}. The connection and every other subscription stay up.',
   SOCKET_AUTH_FAILED:
     'Polymarket refused the ${feed} socket credentials: ${detail}',
   SOCKET_MISSING_CREDENTIALS:

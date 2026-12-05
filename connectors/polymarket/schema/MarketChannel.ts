@@ -12,6 +12,22 @@ import { camelizeKeys } from './camelizeKeys.ts';
 
 const side = Guardian.enum(['BUY', 'SELL'] as const);
 
+/**
+ * The venue sends `""` for an optional number it has no value for (a book
+ * on a market that has never traded carries `last_trade_price: ""`). Those
+ * keys become `null` — "the venue said: none" — instead of failing the
+ * whole message; the raw frame still shows the `""`.
+ */
+function blankToNull(
+  value: unknown,
+  keys: readonly string[],
+): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  const out = { ...(value as Record<string, unknown>) };
+  for (const key of keys) if (out[key] === '') out[key] = null;
+  return out;
+}
+
 /** One price level: `size` shares resting at `price`. */
 export type PolymarketBookLevel = { price: number; size: number };
 
@@ -40,9 +56,14 @@ export type PolymarketBook = {
   bids: PolymarketBookLevel[];
   asks: PolymarketBookLevel[];
   /** Present on the initial snapshot. */
-  tickSize?: number;
-  /** Present on the initial snapshot. */
-  lastTradePrice?: number;
+  tickSize?: number | null;
+  /**
+   * Present on the initial snapshot; `null` when the token has never
+   * traded (the venue sends `""`).
+   */
+  lastTradePrice?: number | null;
+  /** Position system of the market: `v1` (ConditionalTokens) or `v2` (Protocol V2). */
+  version?: string;
 };
 
 /**
@@ -60,7 +81,8 @@ export type PolymarketBook = {
  */
 export const PolymarketBookSchemaObject: BaseGuardian<PolymarketBook> = Guardian
   .preprocess(
-    camelizeKeys,
+    (raw: unknown) =>
+      blankToNull(camelizeKeys(raw), ['tickSize', 'lastTradePrice']),
     Guardian.object({
       eventType: Guardian.literal('book'),
       market: Guardian.string(),
@@ -69,8 +91,9 @@ export const PolymarketBookSchemaObject: BaseGuardian<PolymarketBook> = Guardian
       hash: Guardian.string(),
       bids: Guardian.array(_level),
       asks: Guardian.array(_level),
-      tickSize: Guardian.number().optional(),
-      lastTradePrice: Guardian.number().optional(),
+      tickSize: Guardian.number().nullable().optional(),
+      lastTradePrice: Guardian.number().nullable().optional(),
+      version: Guardian.string().optional(),
     }).passthrough().describe({
       title: 'Market-channel book',
       description: 'A full order-book snapshot for one outcome token.',
@@ -87,8 +110,9 @@ export type PolymarketPriceChangeEntry = {
   side: 'BUY' | 'SELL';
   /** Order-book hash after this change. */
   hash: string;
-  bestBid?: number;
-  bestAsk?: number;
+  /** `null` when the venue sends `""` (no level on that side). */
+  bestBid?: number | null;
+  bestAsk?: number | null;
 };
 
 /** Book deltas: one or more level changes, possibly across both outcome tokens of a market. */
@@ -120,10 +144,18 @@ export const PolymarketPriceChangeSchemaObject: BaseGuardian<
   (raw: unknown) => {
     const o = camelizeKeys(raw);
     if (typeof o !== 'object' || o === null) return o;
-    const r = o as Record<string, unknown>;
+    let r = o as Record<string, unknown>;
     if (r.priceChanges === undefined && r.changes !== undefined) {
       const { changes, ...rest } = r;
-      return { ...rest, priceChanges: changes };
+      r = { ...rest, priceChanges: changes };
+    }
+    if (Array.isArray(r.priceChanges)) {
+      r = {
+        ...r,
+        priceChanges: r.priceChanges.map((c) =>
+          blankToNull(c, ['bestBid', 'bestAsk'])
+        ),
+      };
     }
     return r;
   },
@@ -138,8 +170,8 @@ export const PolymarketPriceChangeSchemaObject: BaseGuardian<
         size: Guardian.number(),
         side,
         hash: Guardian.string(),
-        bestBid: Guardian.number().optional(),
-        bestAsk: Guardian.number().optional(),
+        bestBid: Guardian.number().nullable().optional(),
+        bestAsk: Guardian.number().nullable().optional(),
       }).passthrough(),
     ),
   }).passthrough().describe({
@@ -202,7 +234,8 @@ export type PolymarketLastTradePrice = {
   size: number;
   /** Taker side. */
   side: 'BUY' | 'SELL';
-  feeRateBps?: number;
+  /** `null` when the venue sends `""`. */
+  feeRateBps?: number | null;
   /** Unix milliseconds. */
   timestamp: number;
   transactionHash?: string;
@@ -224,7 +257,7 @@ export type PolymarketLastTradePrice = {
 export const PolymarketLastTradePriceSchemaObject: BaseGuardian<
   PolymarketLastTradePrice
 > = Guardian.preprocess(
-  camelizeKeys,
+  (raw: unknown) => blankToNull(camelizeKeys(raw), ['feeRateBps']),
   Guardian.object({
     eventType: Guardian.literal('last_trade_price'),
     market: Guardian.string(),
@@ -232,7 +265,7 @@ export const PolymarketLastTradePriceSchemaObject: BaseGuardian<
     price: Guardian.number(),
     size: Guardian.number(),
     side,
-    feeRateBps: Guardian.number().optional(),
+    feeRateBps: Guardian.number().nullable().optional(),
     timestamp: Guardian.number(),
     transactionHash: Guardian.string().optional(),
   }).passthrough().describe({

@@ -4,11 +4,11 @@ Real-time WebSocket feeds, exported from `@tundraconnect/polymarket/sockets`
 (and the package root). They are independent of the REST `Polymarket`
 client: importing a socket never loads it.
 
-| Socket                   | Feed                                                                    | Credentials                               |
-| ------------------------ | ----------------------------------------------------------------------- | ----------------------------------------- |
-| `PolymarketMarketSocket` | CLOB market channel: books, level changes, trades, ticks                | none                                      |
-| `PolymarketUserSocket`   | CLOB user channel: your orders and trades                               | CLOB API credentials                      |
-| `PolymarketPriceSocket`  | PolyBolt: Chainlink/Pyth crypto, equities and forex, TWAPs, top-of-book | CLOB API credentials for reference prices |
+| Socket                   | Feed                                                                            | Credentials                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `PolymarketMarketSocket` | CLOB market channel: books, level changes, trades, ticks                        | none                                                                                 |
+| `PolymarketUserSocket`   | CLOB user channel: your orders and trades                                       | CLOB API credentials                                                                 |
+| `PolymarketPriceSocket`  | PolyBolt: Chainlink/Pyth/Binance crypto, equities and forex, TWAPs, top-of-book | CLOB API credentials for reference prices; a Chainlink key for Chainlink-served ones |
 
 ```ts
 import { PolymarketMarketSocket } from '@tundraconnect/polymarket/sockets';
@@ -83,6 +83,18 @@ orders and trades over REST after a user-channel reconnect — the channel
 does not replay what was missed. PolyBolt numbers each channel's frames;
 a jump is a `gap`, and so is a non-zero `dropped` counter.
 
+A server-side close is never fatal unless listed under [Errors](Polymarket-Errors.md)
+(PolyBolt's 4001 and 4008): it is an ordinary `disconnected` → reconnect →
+`connected` with `reconnected: true`. That covers a maximum connection
+lifetime — Polymarket's CLOB WebSocket v2 endpoints
+(`wss://ws-subscriptions-clob.polymarket.com/beta/ws/market` and
+`/beta/ws/user`, changelog 2026-11-30) close every connection after at most
+24 hours. These sockets still default to the documented `/ws/market` and
+`/ws/user`, which have no announced cap or sunset; pass `url` to try v2.
+The `connected` event's `receivedAt` is when that connection opened, so a
+caller that cannot afford the reconnect gap can open a second socket
+before the 24 hours run out and switch over once its first `book` arrives.
+
 ## Liveness
 
 | Socket | Heartbeat                  | Reconnects when                 |
@@ -117,7 +129,8 @@ allows 64 subscriptions per connection.
 `PolymarketUserSocket` and `PolymarketPriceSocket` take the same `auth`
 object as the REST client and read `auth.apiCredentials` (the CLOB L2 key,
 secret and passphrase — derive them once with
-`Polymarket.deriveApiCredentials()`). Both venues authenticate by sending the
+`Polymarket.deriveApiCredentials()`). `PolymarketPriceSocket` also reads
+`auth.chainlinkApiKey` — see below. Both venues authenticate by sending the
 credentials themselves in a frame, so the secret must be held in memory as
 plain text; an injected HMAC signer cannot stand in for it on these
 channels.
@@ -133,7 +146,7 @@ supply your own implementation (a proxy, a test double).
 
 | Channel             | Symbols                                                                                                         | Providers                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `price.crypto`      | `btcusd` `ethusd` `solusd` `xrpusd` `dogeusd` `hypeusd` `bnbusd` `zecusd`                                       | Chainlink (default), Pyth on six     |
+| `price.crypto`      | `btcusd` `ethusd` `solusd` `xrpusd` `dogeusd` `hypeusd` `bnbusd` `zecusd`                                       | Chainlink, Pyth on six, Binance      |
 | `price.crypto.twap` | the same eight, `windowSeconds: 60`                                                                             | Chainlink only                       |
 | `price.equity`      | stocks, ETFs, forex (incl. `usdchf` `usdmxn` `usdzar` `usdbrl` `usdnok` `usdsek` `usdtry`), metals, commodities | Chainlink where it serves, else Pyth |
 | `price.equity.twap` | `eurusd` `usdjpy`, `windowSeconds: 60`                                                                          | Chainlink                            |
@@ -142,21 +155,74 @@ supply your own implementation (a proxy, a test double).
 venue adds symbols over time. TWAP subscriptions default to
 `windowSeconds: 60`, the only window that carries data.
 
+### Providers and the Chainlink key (2026-11-30)
+
+- **`provider` is required by the venue** on `price.crypto`,
+  `price.equity` and both `.twap` channels — a filter without one is
+  refused (`provider_required`, 4011). This socket sends
+  `provider: 'chainlink'` whenever `filter.provider` is omitted
+  (`POLYMARKET_DEFAULT_PRICE_PROVIDER`), which reproduces the old "symbol's
+  default" behaviour: a pin the venue cannot serve falls back to the
+  symbol's default provider. It is never sent on `price.polymarket`.
+- **Values:** `chainlink` | `pyth` | `binance`. Binance serves
+  `price.crypto` only; Pyth serves `btcusd` `ethusd` `solusd` `xrpusd`
+  `dogeusd` `bnbusd` (a `pyth` pin on `hypeusd`/`zecusd` falls back to
+  Chainlink); the TWAPs are Chainlink only.
+- **Chainlink key.** Every subscription Chainlink serves — TWAPs
+  included, and any pin that falls back to Chainlink — needs a Chainlink
+  Data Streams API key: the value labelled "Username" in your credentials
+  at app.chain.link, not a Polymarket credential. Pass it as
+  `auth.chainlinkApiKey`; it is sent as `chainlink_api_key` in the first
+  auth frame of every connection (the venue accepts a key only there, so
+  a new key needs a new socket). Binance and Pyth need no Chainlink key
+  "for now", per the venue — but every channel needs the CLOB credentials.
+- **Refusals are per subscription.** `chainlink_key_required` (4010),
+  `provider_required` (4011), `bad_filter` and `bad_channel` leave the
+  connection open and every other subscription streaming. They surface as
+  a non-fatal `error` event with code `SOCKET_SUBSCRIPTION_REFUSED`, whose
+  `error.context` names the subscription: `channel`, `venueCode`,
+  `status` (4010/4011), `rid` and `filters` (its wire-form filter). A
+  refused subscription stays in `socket.subscriptions` and is requested
+  again on every new connection, so the refusal repeats per connection;
+  `unsubscribe()` it to stop.
+- **Check what was served.** A pin that falls back is acknowledged with
+  the provider actually serving it (`subscribed` → `data.provider`) — and
+  if that is `chainlink`, the key requirement applies to it.
+
+Observed on 2026-12-05: PolyBolt still served Chainlink subscriptions
+without a key and accepted a filter without `provider`. Neither refusal
+was being enforced yet, so code for both outcomes.
+
 ```ts
 import { PolymarketPriceSocket } from '@tundraconnect/polymarket/sockets';
 
 const socket = new PolymarketPriceSocket({
-  auth: { apiCredentials: { apiKey: '…', secret: '…', passphrase: '…' } },
+  auth: {
+    apiCredentials: { apiKey: '…', secret: '…', passphrase: '…' },
+    chainlinkApiKey: '…', // Chainlink Data Streams "Username"
+  },
   includeRaw: true,
   subscriptions: [
     // What BTC up/down markets settle on: Chainlink's 60-second TWAP.
-    { channel: 'price.crypto.twap', filter: { symbol: 'btcusd' } },
+    {
+      channel: 'price.crypto.twap',
+      filter: { symbol: 'btcusd', provider: 'chainlink' },
+    },
     { channel: 'price.crypto', filter: { symbol: 'btcusd', provider: 'pyth' } },
-    { channel: 'price.equity', filter: { symbol: 'usdbrl' } },
+    {
+      channel: 'price.crypto',
+      filter: { symbol: 'btcusd', provider: 'binance' },
+    },
+    { channel: 'price.equity', filter: { symbol: 'usdbrl', provider: 'pyth' } },
   ],
 });
 for await (const event of socket) {
-  if (event.type === 'subscribed') {
+  if (
+    event.type === 'error' && event.error.code === 'SOCKET_SUBSCRIPTION_REFUSED'
+  ) {
+    const { channel, venueCode, filters } = event.error.context;
+    console.warn('not served:', channel, venueCode, filters); // still connected
+  } else if (event.type === 'subscribed') {
     console.log(
       event.data.channel,
       event.data.filters,
@@ -178,13 +244,12 @@ for await (const event of socket) {
 }
 ```
 
-- **Provider pins.** `filter.provider` (`chainlink` | `pyth`) works on
-  `price.crypto` (since 2026-10-02, when it moved to Chainlink by default)
-  and the equity channels. A pin the venue cannot serve falls back to the
+- **Provider pins.** A pin the venue cannot serve falls back to the
   symbol's default; every `subscribed` event names the provider actually
   served — read it rather than assuming the pin held. This socket never
   puts two subscriptions on one channel in the same request, so each ack's
-  `filters` is exactly the subscription it confirms.
+  `filters` is exactly the subscription it confirms, and each refusal's
+  `filters` exactly the one refused.
 - **`source`** is on every live point and once per snapshot batch. Treat
   the value set as open, and re-read it after every reconnect: a symbol's
   vendor can change between connections.
@@ -203,7 +268,10 @@ for await (const event of socket) {
   `venueTimestamp`, the envelope's `seq`/`ts`, the exact string
   `fullAccuracyValue`, and with `includeRaw` the frame itself; a `seq` jump
   or a `dropped` counter is a `gap` event — nothing is resynced or filled
-  in behind your back.
+  in behind your back. Without a Chainlink key, Gamma's
+  `events[0].eventMetadata.priceToBeat` / `finalPrice` (on
+  `getMarketBySlug()`) are the keyless official start and end values —
+  JSON numbers, so float precision rather than the exact decimal.
 
 The legacy RTDS price topics (`wss://ws-live-data.polymarket.com`,
 `crypto_prices` and `crypto_prices_chainlink`) are no longer supported by

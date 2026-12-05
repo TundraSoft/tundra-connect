@@ -197,6 +197,85 @@ describe('Polymarket — Gamma (public, no auth)', () => {
     const market = await client.getMarketBySlug('missing');
     asserts.assertEquals(market, null);
   });
+
+  it("types an up/down market's events[].eventMetadata settlement values", async () => {
+    const client = new MockPolymarket();
+    client.setResponse({
+      ...MINIMAL_MARKET,
+      events: [
+        {
+          id: '1506395',
+          slug: 'btc-updown-5m-1796484000',
+          seriesSlug: 'btc-up-or-down-5m',
+          startTime: '2026-12-05T15:20:00Z',
+          closed: true,
+          openInterest: 77149.88,
+          eventMetadata: {
+            finalPrice: 42785.352856802616,
+            priceToBeat: 42772.7200273273,
+          },
+        },
+        { id: '2', eventMetadata: null },
+        {
+          id: '3',
+          eventMetadata: { opticOddsFixtureId: '2026', originalStart: 'x' },
+        },
+      ],
+    });
+    const market = await client.getMarketBySlug('btc-updown-5m-1796484000');
+    const [updown, open, sports] = market!.events!;
+    asserts.assertEquals(updown!.eventMetadata?.priceToBeat, 42772.7200273273);
+    asserts.assertEquals(updown!.eventMetadata?.finalPrice, 42785.352856802616);
+    asserts.assertEquals(updown!.seriesSlug, 'btc-up-or-down-5m');
+    asserts.assertEquals(
+      (updown as unknown as { openInterest: number }).openInterest,
+      77149.88,
+    );
+    asserts.assertEquals(open!.eventMetadata, null);
+    asserts.assertEquals(
+      (sports!.eventMetadata as Record<string, unknown>).opticOddsFixtureId,
+      '2026',
+    );
+  });
+
+  it('getMarketClarifications: one id per filter, a bare array of rows', async () => {
+    const client = new MockPolymarket();
+    client.setResponse([{
+      id: 23029,
+      marketId: 4900727,
+      eventId: 1072668,
+      questionId: '0x06e6',
+      content: 'Rules updated.',
+      state: 'success',
+      clearBook: true,
+      notifyDiscord: false,
+      showInFrontend: true,
+      txHash: '0xcc3c',
+      createdAt: '2026-09-25T18:52:36.114766Z',
+      scheduledFor: null,
+    }]);
+    const notes = await client.getMarketClarifications({
+      marketId: '4900727',
+      questionId: '0x06e6',
+      limit: 5,
+      ascending: false,
+    });
+    const url = new URL(client.lastRequest!.url);
+    asserts.assertEquals(
+      url.origin + url.pathname,
+      `${GAMMA_API}/market-clarifications`,
+    );
+    asserts.assertEquals(Object.fromEntries(url.searchParams), {
+      market_id: '4900727',
+      question_id: '0x06e6',
+      limit: '5',
+      ascending: 'false',
+    });
+    asserts.assertEquals(notes[0]!.id, 23029);
+    asserts.assertEquals(notes[0]!.state, 'success');
+    asserts.assertEquals(notes[0]!.clearBook, true);
+    asserts.assertEquals(notes[0]!.scheduledFor, null);
+  });
 });
 
 describe('Polymarket — CLOB public reads', () => {
@@ -896,6 +975,16 @@ describe('Polymarket — portfolio reads (L2) and cancel-all', () => {
     asserts.assert(req.headers['POLY_SIGNATURE']!.length > 0);
   });
 
+  it('refuses assetId without market before sending (the venue answers 400 from 2026-12-14)', async () => {
+    const client = authed();
+    const err = await asserts.assertRejects(
+      () => client.getOpenOrders({ assetId: TOKEN }),
+      PolymarketError,
+    );
+    asserts.assertEquals(err.code, 'INVALID_OPTIONS');
+    asserts.assertEquals(client.requests.length, 0);
+  });
+
   it('treats a bare-array orders body and an LTE= cursor as a single final page', async () => {
     const client = authed();
     client.setResponse([OPEN_ORDER]);
@@ -1351,6 +1440,138 @@ describe('Polymarket — Data API v2', () => {
       PolymarketError,
     );
     asserts.assertEquals(err.code, 'INVALID_OPTIONS');
+  });
+
+  it('getResolutions: types the uma block of a Protocol V2 market', async () => {
+    const client = new MockPolymarket();
+    client.setResponse({
+      data: [{
+        condition_id: '0xv2',
+        status: 'proposed',
+        extended_review: false,
+        was_disputed: true,
+        new_version_q: false,
+        transaction_hash: '',
+        log_index: '',
+        last_update_timestamp: '2026-12-04T10:00:00Z',
+        uma: {
+          state: 'proposed',
+          cycle: 2,
+          requested_at: '2026-12-04T09:00:00Z',
+          proposal_count: 2,
+          dispute_count: 1,
+          request_transaction_hash: '0xreq',
+          request_log_index: 7,
+          settled_price: null,
+          proposal: {
+            proposer: '0xp',
+            price: '1000000000000000000',
+            proposed_at: '2026-12-04T09:30:00Z',
+            expires_at: '2026-12-04T11:30:00Z',
+            transaction_hash: '0xprop',
+            log_index: 3,
+          },
+          dispute: null,
+        },
+      }],
+    });
+    const [row] = await client.getResolutions({ condition: '0xv2' });
+    asserts.assertEquals(row!.uma?.state, 'proposed');
+    asserts.assertEquals(row!.uma?.disputeCount, 1);
+    asserts.assertEquals(row!.uma?.proposal?.price, '1000000000000000000');
+    asserts.assertEquals(row!.uma?.proposal?.expiresAt, '2026-12-04T11:30:00Z');
+    asserts.assertEquals(row!.uma?.dispute, null);
+  });
+
+  it('getPositions: AVG_PRICE sort and the event_title / group_item_title fields', async () => {
+    const client = funded();
+    client.setResponse(PAGE([{
+      ...POSITION,
+      event_title: 'Bitcoin Up or Down',
+      group_item_title: '',
+    }]));
+    const page = await client.getPositions({ sortBy: 'AVG_PRICE' });
+    asserts.assertEquals(query(client).sort_by, 'AVG_PRICE');
+    asserts.assertEquals(page.data[0]!.eventTitle, 'Bitcoin Up or Down');
+    asserts.assertEquals(page.data[0]!.groupItemTitle, '');
+  });
+
+  it('getPositionsSnapshot: end-of-day rows, first-page summary, cursor pages', async () => {
+    const client = funded();
+    client.setResponse({
+      data: [{
+        asset: TOKEN,
+        module: 1,
+        size: 18,
+        avg_price: 0.484126,
+        cost_basis: 8.71427,
+        price: 0,
+        price_source: 'settlement',
+        value: 0,
+        condition_id: '0xcond',
+        outcome: 'Down',
+        title: 'Bitcoin Up or Down',
+        slug: 'btc-updown-5m-1796341200',
+        event_slug: 'btc-updown-5m-1796341200',
+      }, {
+        asset: '99',
+        module: 3,
+        size: 2,
+        avg_price: 0.5,
+        cost_basis: 1,
+        price: 0.5,
+        price_source: 'basis',
+        value: 1,
+        condition_id: null,
+        title: null,
+      }],
+      summary: {
+        date: '2026-12-03',
+        cut: '2026-12-04T00:00:00Z',
+        closed_block: 98400000,
+        positions: 41,
+        cost_basis: 210.5,
+        value: 190.25,
+        value_by_source: { settlement: 100, mark: 89.25, basis: 1 },
+      },
+      pagination: { limit: 2, offset: 0, has_more: true, next_cursor: 'c2' },
+    });
+    const page = await client.getPositionsSnapshot({
+      date: '2026-12-03',
+      limit: 2,
+    });
+    asserts.assertEquals(route(client), `${DATA_API}/v2/positions/snapshot`);
+    asserts.assertEquals(query(client), {
+      user: PROXY,
+      date: '2026-12-03',
+      limit: '2',
+    });
+    asserts.assertEquals(page.data[0]!.avgPrice, 0.484126);
+    asserts.assertEquals(page.data[0]!.priceSource, 'settlement');
+    asserts.assertEquals(page.data[1]!.conditionId, null);
+    asserts.assertEquals(page.summary?.valueBySource.mark, 89.25);
+    asserts.assertEquals(page.summary?.closedBlock, 98400000);
+    asserts.assertEquals(page.pagination.nextCursor, 'c2');
+
+    client.setResponse({
+      data: [],
+      summary: null,
+      pagination: { limit: 2, offset: 2, has_more: false, next_cursor: null },
+    });
+    const next = await client.getPositionsSnapshot({
+      user: '0xother',
+      cursor: 'c2',
+    });
+    asserts.assertEquals(query(client), { user: '0xother', cursor: 'c2' });
+    asserts.assertEquals(next.summary, null);
+
+    const before = client.requests.length;
+    const err = await asserts.assertRejects(
+      () => client.getPositionsSnapshot({}),
+      PolymarketError,
+    );
+    asserts.assertEquals(err.code, 'INVALID_OPTIONS');
+    asserts.assertEquals(client.requests.length, before);
   });
 
   it('maps the v2 error envelope to INVALID_REQUEST with its message', async () => {
