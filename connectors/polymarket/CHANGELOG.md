@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/TundraSoft/tundra-connect/compare/polymarket-v0.4.2...polymarket-v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **polymarket:** PolyBolt provider pins and refusals, positions snapshot, clarifications, event metadata ([d1133fd](https://github.com/TundraSoft/tundra-connect/commit/d1133fd5749adc763501978a86a40761313ed244))
+* **polymarket:** PolyBolt provider pins, Binance, Chainlink key and typed subscription refusals ([93b4afa](https://github.com/TundraSoft/tundra-connect/commit/93b4afa50f9f85396aa20e9358b013f6a9177ad0))
+* **polymarket:** positions snapshot, market clarifications, Gamma event metadata and UMA resolution state ([4315244](https://github.com/TundraSoft/tundra-connect/commit/43152442b031bb00c9151d207db71f01de222d80))
+
+
+### Bug Fixes
+
+* **polymarket:** accept "" for optional market-channel numbers instead of marking books invalid ([aa134b0](https://github.com/TundraSoft/tundra-connect/commit/aa134b003a0ec6dbc600c564c7b5e282b0206339))
+
 ## [0.4.2](https://github.com/TundraSoft/tundra-connect/compare/polymarket-v0.4.1...polymarket-v0.4.2) (2026-12-03)
 
 
