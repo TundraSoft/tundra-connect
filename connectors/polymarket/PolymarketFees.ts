@@ -15,6 +15,10 @@
  * Pure: no I/O, nothing cached, no rate assumed — a market without a
  * schedule, or with fees disabled, costs nothing.
  *
+ * List price only: the account-level taker rebates (by 30-day volume tier,
+ * since 2026-11-20) and maker-volume rebate tiers depend on the account,
+ * not on `feeSchedule`, and are paid later — they are not computed here.
+ *
  * @module
  */
 
@@ -56,7 +60,7 @@ const round5 = (value: number): number =>
  *
  * declare const market: import('@tundraconnect/polymarket').GammaMarket;
  * const { takerFee, makerRebate } = estimateFees(market, { price: 0.5, shares: 100 });
- * // crypto (rate 0.07, rebate 0.2): takerFee 1.75, makerRebate 0.35
+ * // BTC 5m/15m up/down (rate 0.05, rebateRate 0.2): takerFee 1.25, makerRebate 0.25
  * ```
  */
 export function estimateFees(

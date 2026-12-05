@@ -111,6 +111,10 @@ export type DataPosition = {
   endDate?: string;
   eventId?: string;
   eventSlug?: string;
+  /** The Gamma event's title; `''` when unavailable. */
+  eventTitle?: string;
+  /** The market's label within a multi-market event (e.g. a date or a candidate); `''` when unavailable. */
+  groupItemTitle?: string;
   title?: string;
   slug?: string;
   icon?: string;
@@ -150,6 +154,8 @@ const _position = Guardian.object({
   endDate: optionalString(),
   eventId: optionalString(),
   eventSlug: optionalString(),
+  eventTitle: optionalString(),
+  groupItemTitle: optionalString(),
   title: optionalString(),
   slug: optionalString(),
   icon: optionalString(),
@@ -212,6 +218,123 @@ export const DataPositionsPageSchemaObject: BaseGuardian<DataPositionsPage> =
       description: 'One cursor page of a wallet’s (or a market’s) positions.',
     }),
   );
+
+// ── Positions snapshot ─────────────────────────────────────────────────────
+
+/**
+ * One position a wallet held at the end of a closed UTC day
+ * (`GET /v2/positions/snapshot`), valued at the cut — the next day,
+ * 00:00:00Z.
+ */
+export type DataSnapshotPosition = {
+  /** ERC-1155 token id, decimal. */
+  asset: string;
+  /** Contract family: `0` ConditionalTokens, `1`/`2` Protocol V2 binary/neg-risk, `3` combo, `4` directional. */
+  module: number;
+  /** On-chain balance at the cut, shares. */
+  size: number;
+  /** `costBasis / size`, entry fees INCLUDED (unlike `/v2/positions`' `avgPrice`). */
+  avgPrice: number;
+  /** Remaining cost basis, USDC, entry fees included. */
+  costBasis: number;
+  /** The price at the cut: the payout (`settlement`), the mark in `[0, 1]` (`mark`) or `avgPrice` (`basis`, can exceed 1). */
+  price: number;
+  /** `settlement` | `mark` | `basis` — how `price` was chosen. */
+  priceSource: string;
+  /** Value at the cut, USDC. */
+  value: number;
+  /** Market (or combo) condition id; `null` when the token is unknown. */
+  conditionId?: string | null;
+  outcome?: string | null;
+  /** Current Gamma metadata; `null` for combos. */
+  title?: string | null;
+  slug?: string | null;
+  eventSlug?: string | null;
+};
+
+/** The day's totals, on the first snapshot page only. */
+export type DataSnapshotSummary = {
+  /** The requested day, `YYYY-MM-DD`. */
+  date: string;
+  /** The cut, RFC 3339 (`date` + 1 day, 00:00:00Z). */
+  cut: string;
+  /** Highest block of the day's recorded moves. */
+  closedBlock: number;
+  /** Positions held at the end of the day, across every page. */
+  positions: number;
+  costBasis: number;
+  value: number;
+  /** `value` split by `priceSource`. */
+  valueBySource: { settlement: number; mark: number; basis: number };
+};
+
+/** The `GET /v2/positions/snapshot` response. */
+export type DataPositionsSnapshotPage = {
+  data: DataSnapshotPosition[];
+  /** First page only; `null`/absent on cursor pages. */
+  summary?: DataSnapshotSummary | null;
+  pagination: DataPagination;
+};
+
+/**
+ * Schema for the `GET /v2/positions/snapshot` response.
+ *
+ * @example
+ * ```typescript
+ * import { DataPositionsSnapshotPageSchemaObject } from '@tundraconnect/polymarket/schemas';
+ *
+ * const [error, page] = DataPositionsSnapshotPageSchemaObject.safeParse({
+ *   data: [{
+ *     asset: '1097…', module: 1, size: 12, avg_price: 0.51, cost_basis: 6.12,
+ *     price: 1, price_source: 'settlement', value: 12,
+ *   }],
+ *   summary: null,
+ *   pagination: { has_more: false, limit: 100, next_cursor: null, offset: 0 },
+ * });
+ * ```
+ */
+export const DataPositionsSnapshotPageSchemaObject: BaseGuardian<
+  DataPositionsSnapshotPage
+> = Guardian.preprocess(
+  camelizeKeys,
+  Guardian.object({
+    data: Guardian.array(
+      Guardian.object({
+        asset: string(),
+        module: Guardian.number(),
+        size: Guardian.number(),
+        avgPrice: Guardian.number(),
+        costBasis: Guardian.number(),
+        price: Guardian.number(),
+        priceSource: string(),
+        value: Guardian.number(),
+        conditionId: nullableString(),
+        outcome: nullableString(),
+        title: nullableString(),
+        slug: nullableString(),
+        eventSlug: nullableString(),
+      }).passthrough(),
+    ),
+    summary: Guardian.object({
+      date: string(),
+      cut: string(),
+      closedBlock: Guardian.number(),
+      positions: Guardian.number(),
+      costBasis: Guardian.number(),
+      value: Guardian.number(),
+      valueBySource: Guardian.object({
+        settlement: Guardian.number(),
+        mark: Guardian.number(),
+        basis: Guardian.number(),
+      }).passthrough(),
+    }).passthrough().nullable().optional(),
+    pagination: _pagination,
+  }).passthrough().describe({
+    title: 'Data API positions snapshot page',
+    description:
+      'One cursor page of a wallet’s end-of-day positions, with the day’s totals on the first page.',
+  }),
+);
 
 // ── Portfolio value ────────────────────────────────────────────────────────
 
@@ -543,6 +666,44 @@ export type DataResolution = {
   resolutionSource?: string | null;
   resolvedAt?: string | null;
   resolvedBlock?: number | null;
+  /** Protocol V2 markets: the UMA request behind the market; `null`/absent otherwise. */
+  uma?: DataResolutionUma | null;
+};
+
+/**
+ * The UMA request behind a Protocol V2 market. Each dispute starts a new
+ * cycle: `proposal` and `dispute` describe the current cycle only, the
+ * counts span every cycle. Prices are numeric strings at 1e18 scale.
+ */
+export type DataResolutionUma = {
+  /** `requested` | `proposed` | `disputed` | `settled`. */
+  state: string;
+  /** Current request cycle, 1-based. */
+  cycle: number;
+  /** When the current cycle was requested, RFC3339 UTC. */
+  requestedAt: string;
+  proposalCount: number;
+  disputeCount: number;
+  requestTransactionHash?: string | null;
+  requestLogIndex?: number | null;
+  /** The settled price (1e18 scale), once `state` is `settled`. */
+  settledPrice?: string | null;
+  proposal?: {
+    proposer: string;
+    /** Proposed price, 1e18 scale. */
+    price: string;
+    proposedAt: string;
+    /** End of the challenge window, RFC3339 UTC. */
+    expiresAt: string;
+    transactionHash: string;
+    logIndex: number;
+  } | null;
+  dispute?: {
+    disputer: string;
+    disputedAt: string;
+    transactionHash: string;
+    logIndex: number;
+  } | null;
 };
 
 const _resolution = Guardian.object({
@@ -567,6 +728,30 @@ const _resolution = Guardian.object({
   resolutionSource: nullableString(),
   resolvedAt: nullableString(),
   resolvedBlock: Guardian.number().nullable().optional(),
+  uma: Guardian.object({
+    state: string(),
+    cycle: Guardian.number(),
+    requestedAt: string(),
+    proposalCount: Guardian.number(),
+    disputeCount: Guardian.number(),
+    requestTransactionHash: nullableString(),
+    requestLogIndex: Guardian.number().nullable().optional(),
+    settledPrice: nullableString(),
+    proposal: Guardian.object({
+      proposer: string(),
+      price: string(),
+      proposedAt: string(),
+      expiresAt: string(),
+      transactionHash: string(),
+      logIndex: Guardian.number(),
+    }).passthrough().nullable().optional(),
+    dispute: Guardian.object({
+      disputer: string(),
+      disputedAt: string(),
+      transactionHash: string(),
+      logIndex: Guardian.number(),
+    }).passthrough().nullable().optional(),
+  }).passthrough().nullable().optional(),
 }).passthrough().describe({
   title: 'Data API resolution',
   description:

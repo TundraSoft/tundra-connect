@@ -72,6 +72,8 @@ import {
   DataActivityPageSchemaObject,
   type DataPositionsPage,
   DataPositionsPageSchemaObject,
+  type DataPositionsSnapshotPage,
+  DataPositionsSnapshotPageSchemaObject,
   type DataResolution,
   DataResolutionListSchemaObject,
   type DataToken,
@@ -80,6 +82,8 @@ import {
   DataTradesPageSchemaObject,
   DataValueSchemaObject,
   type GammaMarket,
+  type GammaMarketClarification,
+  GammaMarketClarificationListSchemaObject,
   GammaMarketKeysetPageSchemaObject,
   GammaMarketListSchemaObject,
   GammaMarketSchemaObject,
@@ -209,7 +213,11 @@ export type GetOpenOrdersOptions = {
   id?: string;
   /** Condition id. */
   market?: string;
-  /** Token id. */
+  /**
+   * Token id — only together with `market`. From 2026-12-14 the venue
+   * answers `asset_id` without `market` with HTTP 400, so
+   * {@link Polymarket.getOpenOrders} refuses it up front.
+   */
   assetId?: string;
   /** `nextCursor` from the previous page. */
   cursor?: string;
@@ -266,6 +274,8 @@ export type GetPositionsOptions = {
   sortBy?:
     | 'CURRENT_VALUE'
     | 'PRICE'
+    /** Not on a wallet's `CLOSED` or `REDEEMABLE_LOST` positions (the venue answers 400). */
+    | 'AVG_PRICE'
     | 'TOKENS'
     | 'UNREALIZED_PNL'
     | 'REALIZED_PNL'
@@ -279,6 +289,45 @@ export type GetPositionsOptions = {
   limit?: number;
   /** `pagination.nextCursor` from the previous page. Send it with the same `user`/`condition` anchor. */
   cursor?: string;
+};
+
+/** Options for {@link Polymarket.getPositionsSnapshot} (`GET /v2/positions/snapshot`). */
+export type GetPositionsSnapshotOptions = {
+  /** Wallet to read. Defaults to `auth.funder`. */
+  user?: string;
+  /**
+   * The closed UTC day, `YYYY-MM-DD` — required on the first page, optional
+   * with `cursor` (restated, it must agree). Days from 2025-12-31 through
+   * yesterday (about an hour after midnight UTC) are served.
+   */
+  date?: string;
+  /** Page size, vendor default 100, at most 1000. */
+  limit?: number;
+  /** `pagination.nextCursor` from the previous page, with the same `user`. */
+  cursor?: string;
+};
+
+/**
+ * Filters for {@link Polymarket.getMarketClarifications} (Gamma
+ * `GET /market-clarifications`). The venue accepts several ids per filter
+ * only as repeated parameters, which this client cannot send: each takes
+ * one id.
+ */
+export type GetMarketClarificationsOptions = {
+  /** Gamma market id (`GammaMarket.id`). */
+  marketId?: string | number;
+  /** Gamma event id. */
+  eventId?: string | number;
+  /** UMA question id. */
+  questionId?: string;
+  /** The transaction that posted the clarification. */
+  txHash?: string;
+  /** Page size, vendor default 20, at most 100. */
+  limit?: number;
+  offset?: number;
+  /** Field to order by. */
+  order?: string;
+  ascending?: boolean;
 };
 
 /** Filters for {@link Polymarket.getActivity} (`GET /v2/activity`). */
@@ -861,6 +910,40 @@ export class Polymarket extends RESTler<PolymarketOptions> {
     }
   }
 
+  /**
+   * Published clarifications — notes that resolve ambiguity in how a
+   * market settles — from Gamma, ordered by `order`. One
+   * offset page per call. Public, no auth.
+   *
+   * @throws {PolymarketError} `RESPONSE_ERROR` when the body fails
+   * validation; or `INVALID_REQUEST`/`RATE_LIMITED`/`SERVICE_UNAVAILABLE`/`UNKNOWN_ERROR`.
+   *
+   * @example
+   * ```typescript
+   * const notes = await client.getMarketClarifications({ marketId: market.id });
+   * for (const note of notes) console.log(note.createdAt, note.state, note.content);
+   * ```
+   */
+  public async getMarketClarifications(
+    options: GetMarketClarificationsOptions = {},
+  ): Promise<GammaMarketClarification[]> {
+    const query: Record<string, string> = {};
+    Polymarket.__setQuery(query, {
+      market_id: options.marketId,
+      event_id: options.eventId,
+      question_id: options.questionId,
+      tx_hash: options.txHash,
+      limit: options.limit,
+      offset: options.offset,
+      order: options.order,
+      ascending: options.ascending,
+    });
+    return await this.__requestAndValidate(
+      { path: '/market-clarifications', method: 'GET', query },
+      GammaMarketClarificationListSchemaObject,
+    );
+  }
+
   // ── CLOB: public (unauthenticated) ──────────────────────────────────────
 
   /**
@@ -1109,7 +1192,9 @@ export class Polymarket extends RESTler<PolymarketOptions> {
    * reconciliation or checking on a resting order. One page per call;
    * pass `nextCursor` back as `cursor` for the next.
    *
-   * @throws {PolymarketError} `CONFIG_MISSING_PRIVATE_KEY` / `NO_API_CREDENTIALS`;
+   * @throws {PolymarketError} `INVALID_OPTIONS` when `assetId` is set
+   * without `market` (the venue refuses that from 2026-12-14);
+   * `CONFIG_MISSING_PRIVATE_KEY` / `NO_API_CREDENTIALS`;
    * `RESPONSE_ERROR` when the body fails validation; or `RATE_LIMITED`/`SERVICE_UNAVAILABLE`/`UNKNOWN_ERROR`.
    *
    * @example
@@ -1125,6 +1210,12 @@ export class Polymarket extends RESTler<PolymarketOptions> {
   public async getOpenOrders(
     options: GetOpenOrdersOptions = {},
   ): Promise<ClobOpenOrdersPage> {
+    if (options.assetId && !options.market) {
+      throw new PolymarketError('INVALID_OPTIONS', {
+        method: 'getOpenOrders',
+        detail: '`assetId` needs `market` (its condition id)',
+      });
+    }
     const signer = this.__requireSigner();
     const creds = this.__requireApiCreds();
     const query: Record<string, string> = {};
@@ -1279,6 +1370,63 @@ export class Polymarket extends RESTler<PolymarketOptions> {
         query,
       },
       DataPositionsPageSchemaObject,
+    );
+  }
+
+  /**
+   * A wallet's positions at the end of a closed UTC day — size, cost
+   * basis (entry fees included), the price at the cut (00:00:00Z the next
+   * day) and value — for reconciliation and accounting. The day's totals
+   * come in `summary` on the first page only. Public Data API, no signing;
+   * defaults to `auth.funder`.
+   *
+   * The venue allows one new walk (a first page: `date`, no `cursor`) per
+   * client every 30 seconds — a second is `RATE_LIMITED`; cursor pages are
+   * not counted. It also requires `Accept-Encoding: gzip`, which every
+   * supported runtime's `fetch` sends by default.
+   *
+   * @throws {PolymarketError} `INVALID_OPTIONS` without `date` or
+   * `cursor`; `CONFIG_MISSING_PRIVATE_KEY` when neither `user` nor
+   * `auth.funder` is available; `INVALID_REQUEST` for a day outside the
+   * served range; `RESPONSE_ERROR` when the body fails validation; or
+   * `RATE_LIMITED`/`SERVICE_UNAVAILABLE`/`UNKNOWN_ERROR`.
+   *
+   * @example
+   * ```typescript
+   * let page = await client.getPositionsSnapshot({ date: '2026-12-04' });
+   * console.log(page.summary?.value, page.summary?.positions);
+   * const rows = [...page.data];
+   * while (page.pagination.nextCursor) {
+   *   page = await client.getPositionsSnapshot({ cursor: page.pagination.nextCursor });
+   *   rows.push(...page.data);
+   * }
+   * ```
+   */
+  public async getPositionsSnapshot(
+    options: GetPositionsSnapshotOptions,
+  ): Promise<DataPositionsSnapshotPage> {
+    if (!options.date && !options.cursor) {
+      throw new PolymarketError('INVALID_OPTIONS', {
+        method: 'getPositionsSnapshot',
+        detail: 'pass `date` (YYYY-MM-DD) for the first page, or a `cursor`',
+      });
+    }
+    const query: Record<string, string> = {
+      user: options.user ?? this.__requireFunder(),
+    };
+    Polymarket.__setQuery(query, {
+      date: options.date,
+      limit: options.limit,
+      cursor: options.cursor,
+    });
+    return await this.__requestAndValidate(
+      {
+        path: '/v2/positions/snapshot',
+        baseURL: this.__dataBaseURL,
+        method: 'GET',
+        query,
+      },
+      DataPositionsSnapshotPageSchemaObject,
     );
   }
 

@@ -19,7 +19,9 @@ One `Polymarket` client covers all four REST APIs, matching how a Gamma
 market's `clobTokenIds` (or `positionIds`) feed directly into CLOB calls:
 
 - **Gamma** (`gamma-api.polymarket.com`) — `getMarkets()` (legacy offset or
-  keyset cursor pagination) and `getMarketBySlug()`. No credentials needed.
+  keyset cursor pagination), `getMarketBySlug()` (up/down markets carry the
+  official `priceToBeat`/`finalPrice` in `events[0].eventMetadata`) and
+  `getMarketClarifications()`. No credentials needed.
 - **CLOB** (`clob.polymarket.com`) — `getVersion()`/`getTickSize()`/
   `getNegRisk()`/`getOrderbook()` (public), `deriveApiCredentials()`
   (one-time L1-signed onboarding), and L2 HMAC-authenticated
@@ -38,6 +40,7 @@ market's `clobTokenIds` (or `positionIds`) feed directly into CLOB calls:
   `cancelAllOrders()`.
 - **Data API v2** (`data-api.polymarket.com/v2`) — `getPositions()`
   (open/redeemable/mergeable/closed lifecycle, fee-exclusive basis and PnL),
+  `getPositionsSnapshot()` (end-of-day positions for reconciliation),
   `getPortfolioValue()`, `getActivity()`, `getTrades()`, `getTokens()` and
   `getResolutions()` (including `expectedSettlementTime`). Public and
   unsigned; cursor-paginated (`pagination.nextCursor`); wallet reads
@@ -50,8 +53,10 @@ market's `clobTokenIds` (or `positionIds`) feed directly into CLOB calls:
   without the REST client) — `PolymarketMarketSocket` (full-depth books,
   every level change, trades, tick-size changes), `PolymarketUserSocket`
   (your orders and trades) and `PolymarketPriceSocket` (PolyBolt: crypto,
-  equity and forex prices with provider pins, `source` and `marketStatus`,
-  and the Chainlink 60-second TWAPs crypto up/down markets settle on).
+  equity and forex prices pinned to Chainlink, Pyth or Binance, `source`
+  and `marketStatus`, and the Chainlink 60-second TWAPs crypto up/down
+  markets settle on; a refused subscription is a typed, non-fatal
+  `SOCKET_SUBSCRIPTION_REFUSED`).
   Async iterables of Guardian-validated events with automatic reconnects
   and explicit reconnect/gap events — see
   [Sockets](https://github.com/TundraSoft/tundra-connect/wiki/Polymarket-Sockets).

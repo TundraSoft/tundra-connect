@@ -55,6 +55,12 @@ export type ClobOpenOrder = {
   expiration: number;
   /** `GTC` | `GTD` | `FOK` | `FAK`. */
   orderType: string;
+  /**
+   * @deprecated Polymarket deprecated `associate_trades` on order and
+   * trade responses (changelog 2026-11-11) — it is not a reliable record
+   * of fills. Track fills with `getFills()` or the user socket's `trade`
+   * events. Normalised to `[]` when the venue omits it.
+   */
   associateTrades: string[];
   /** Unix seconds. */
   createdAt: number;

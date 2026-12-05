@@ -59,7 +59,7 @@ function normalizeGammaMarket(raw: unknown): unknown {
  * differ by category and change over time, so never hard-code one.
  */
 export type FeeSchedule = {
-  /** Fee rate `feeRate` in `fee = shares × feeRate × (p × (1 − p))^exponent` (e.g. `0.07` on crypto). */
+  /** Fee rate `feeRate` in `fee = shares × feeRate × (p × (1 − p))^exponent` (e.g. `0.05` on BTC 5m/15m up/down). */
   rate: number;
   /** Exponent applied to the price component `p × (1 − p)`; `1` on every live market. */
   exponent: number;
@@ -77,7 +77,7 @@ export type FeeSchedule = {
  * import { FeeScheduleSchemaObject } from '@tundraconnect/polymarket/schemas';
  *
  * const [error, fees] = FeeScheduleSchemaObject.safeParse({
- *   rate: 0.07, exponent: 1, takerOnly: true, rebateRate: 0.2,
+ *   rate: 0.05, exponent: 1, takerOnly: true, rebateRate: 0.2,
  * });
  * ```
  */
@@ -135,6 +135,91 @@ export const CryptoMarketConfigSchemaObject: BaseGuardian<CryptoMarketConfig> =
     title: 'Crypto market config',
     description:
       'Asset, window and TWAP settlement settings of a crypto up/down market.',
+  });
+
+/**
+ * A Gamma event's `eventMetadata` — an open, per-category bag (sports
+ * events carry fixture ids, for instance). Crypto up/down events carry the
+ * official settlement values, keyless: `priceToBeat` once the window has
+ * started and `finalPrice` once it has resolved. Both are the Chainlink
+ * 60-second TWAP at the window's start and end — the same stream as
+ * PolyBolt's `price.crypto.twap` — but Gamma sends them as JSON numbers,
+ * so they carry float precision, not the exact decimal
+ * (`fullAccuracyValue`) the stream publishes.
+ */
+export type GammaEventMetadata = {
+  /** Up/down events: the window's opening TWAP. Absent until the window starts. */
+  priceToBeat?: number | null;
+  /** Up/down events: the window's closing TWAP. Absent until the event resolves. */
+  finalPrice?: number | null;
+};
+
+/**
+ * Schema for a Gamma event's `eventMetadata`.
+ *
+ * @example
+ * ```typescript
+ * import { GammaEventMetadataSchemaObject } from '@tundraconnect/polymarket/schemas';
+ *
+ * const [error, meta] = GammaEventMetadataSchemaObject.safeParse({
+ *   priceToBeat: 42772.7200273273, finalPrice: 42785.352856802616,
+ * });
+ * ```
+ */
+export const GammaEventMetadataSchemaObject: BaseGuardian<GammaEventMetadata> =
+  Guardian.object({
+    priceToBeat: Guardian.number().nullable().optional(),
+    finalPrice: Guardian.number().nullable().optional(),
+  }).passthrough().describe({
+    title: 'Gamma event metadata',
+    description:
+      'Per-category event metadata; up/down events carry priceToBeat and finalPrice.',
+  });
+
+/**
+ * The parent event Gamma embeds in each market's `events` array (a
+ * subset of the event's fields; the rest pass through).
+ */
+export type GammaMarketEvent = {
+  id?: string;
+  slug?: string;
+  title?: string;
+  /** Recurring series, e.g. `btc-up-or-down-5m`. */
+  seriesSlug?: string | null;
+  /** Up/down events: the trading window's start, ISO-8601. */
+  startTime?: string | null;
+  endDate?: string | null;
+  closed?: boolean | null;
+  /** See {@link GammaEventMetadata}. */
+  eventMetadata?: GammaEventMetadata | null;
+};
+
+/**
+ * Schema for an event embedded in a Gamma market.
+ *
+ * @example
+ * ```typescript
+ * import { GammaMarketEventSchemaObject } from '@tundraconnect/polymarket/schemas';
+ *
+ * const [error, event] = GammaMarketEventSchemaObject.safeParse({
+ *   id: '1506395', slug: 'btc-updown-5m-1796484000',
+ *   eventMetadata: { priceToBeat: 42772.7200273273 },
+ * });
+ * ```
+ */
+export const GammaMarketEventSchemaObject: BaseGuardian<GammaMarketEvent> =
+  Guardian.object({
+    id: Guardian.string().optional(),
+    slug: Guardian.string().optional(),
+    title: Guardian.string().optional(),
+    seriesSlug: Guardian.string().nullable().optional(),
+    startTime: Guardian.string().nullable().optional(),
+    endDate: Guardian.string().nullable().optional(),
+    closed: Guardian.boolean().strict().nullable().optional(),
+    eventMetadata: GammaEventMetadataSchemaObject.nullable().optional(),
+  }).passthrough().describe({
+    title: 'Gamma market event',
+    description: 'The parent event embedded in a Gamma market.',
   });
 
 /**
@@ -211,6 +296,11 @@ export type GammaMarket = {
   positionIds?: string[] | null;
   /** Protocol V2 markets: `inactive` | `active` | `resolved` (V1 uses `umaResolutionStatus`). */
   resolutionStatus?: string | null;
+  /**
+   * The parent event(s). On up/down markets `events[0].eventMetadata`
+   * carries `priceToBeat` and `finalPrice` — see {@link GammaEventMetadata}.
+   */
+  events?: GammaMarketEvent[] | null;
 };
 
 const _gammaMarket = Guardian.object({
@@ -252,6 +342,7 @@ const _gammaMarket = Guardian.object({
   version: Guardian.string().nullable().optional(),
   positionIds: Guardian.array(Guardian.string()).nullable().optional(),
   resolutionStatus: Guardian.string().nullable().optional(),
+  events: Guardian.array(GammaMarketEventSchemaObject).nullable().optional(),
 }).passthrough().describe({
   title: 'Gamma market',
   description:
@@ -344,3 +435,73 @@ export const GammaMarketKeysetPageSchemaObject: BaseGuardian<
   },
   _keysetPage,
 );
+
+/**
+ * A published market clarification — a note that resolves ambiguity in how
+ * a market settles (Gamma `GET /market-clarifications`). Every field but
+ * `id` may be `null`.
+ */
+export type GammaMarketClarification = {
+  id: number;
+  marketId?: number | null;
+  eventId?: number | null;
+  questionId?: string | null;
+  /** The clarification text. */
+  content?: string | null;
+  /** `pending` | `queued` | `success` | `failed` | `cancelled`. */
+  state?: string | null;
+  /** Whether open orders were cleared when it was posted. */
+  clearBook?: boolean | null;
+  notifyDiscord?: boolean | null;
+  showInFrontend?: boolean | null;
+  adapterAddress?: string | null;
+  negRiskRequestId?: string | null;
+  /** The transaction that posted it. */
+  txHash?: string | null;
+  /** RFC 3339. */
+  createdAt?: string | null;
+  queuedAt?: string | null;
+  scheduledFor?: string | null;
+  txTimestamp?: string | null;
+};
+
+/** The `GET /market-clarifications` response — a bare array. */
+export type GammaMarketClarificationList = GammaMarketClarification[];
+
+/**
+ * Schema for the Gamma `GET /market-clarifications` response.
+ *
+ * @example
+ * ```typescript
+ * import { GammaMarketClarificationListSchemaObject } from '@tundraconnect/polymarket/schemas';
+ *
+ * const [error, rows] = GammaMarketClarificationListSchemaObject.safeParse([
+ *   { id: 23029, marketId: 4900727, state: 'success', content: 'Rules updated…' },
+ * ]);
+ * ```
+ */
+export const GammaMarketClarificationListSchemaObject: BaseGuardian<
+  GammaMarketClarificationList
+> = Guardian.array(
+  Guardian.object({
+    id: Guardian.number(),
+    marketId: Guardian.number().nullable().optional(),
+    eventId: Guardian.number().nullable().optional(),
+    questionId: Guardian.string().nullable().optional(),
+    content: Guardian.string().nullable().optional(),
+    state: Guardian.string().nullable().optional(),
+    clearBook: Guardian.boolean().strict().nullable().optional(),
+    notifyDiscord: Guardian.boolean().strict().nullable().optional(),
+    showInFrontend: Guardian.boolean().strict().nullable().optional(),
+    adapterAddress: Guardian.string().nullable().optional(),
+    negRiskRequestId: Guardian.string().nullable().optional(),
+    txHash: Guardian.string().nullable().optional(),
+    createdAt: Guardian.string().nullable().optional(),
+    queuedAt: Guardian.string().nullable().optional(),
+    scheduledFor: Guardian.string().nullable().optional(),
+    txTimestamp: Guardian.string().nullable().optional(),
+  }).passthrough(),
+).describe({
+  title: 'Gamma market clarifications',
+  description: 'Published clarifications of how markets settle.',
+});
