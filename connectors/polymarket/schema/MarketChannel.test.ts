@@ -39,7 +39,7 @@ describe('MarketChannel schemas', () => {
       market: '0x01eb',
       asset_id: '8687',
       timestamp: '1796487268279',
-      hash: 'ded8',
+      hash: '0x9f2c',
       bids: [],
       asks: [{ price: '0.99', size: '765.39' }],
       tick_size: '0.01',
