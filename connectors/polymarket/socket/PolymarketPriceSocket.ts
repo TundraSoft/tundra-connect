@@ -7,8 +7,18 @@
  * Wire protocol (PolyBolt AsyncAPI 2.0.0):
  *
  * - Reference-price channels are gated: send `{ op: 'auth', auth: {
- *   apiKey, secret, passphrase } }` (the CLOB L2 credentials) and wait for
- *   `{ op: 'authed' }` before subscribing. Refused credentials close 4001.
+ *   apiKey, secret, passphrase }, chainlink_api_key? }` (the CLOB L2
+ *   credentials) and wait for `{ op: 'authed' }` before subscribing.
+ *   Refused credentials close 4001. Since 2026-11-30 every subscription
+ *   Chainlink serves — `price.crypto.twap` included, and any pin that falls
+ *   back to Chainlink — also needs a Chainlink Data Streams key, sent as
+ *   the top-level `chainlink_api_key` of the FIRST auth frame only (a new
+ *   key needs a new connection).
+ * - Since 2026-11-30 `price.crypto`, `price.equity` and both `.twap`
+ *   channels refuse a filter without `provider` (`provider_required`,
+ *   4011). This socket sends `chainlink` when none is given — the old
+ *   "symbol's default" behaviour, as a pin Chainlink cannot serve falls
+ *   back to the symbol's default provider.
  * - `{ op: 'subscribe' | 'unsubscribe', subscriptions: [{ channel, filter
  *   }] }` — at most 64 subscriptions and 20 such frames per second per
  *   connection; a breach closes 4008, which this socket treats as fatal
@@ -34,7 +44,11 @@
  *   dead connection is noticed.
  *
  * `subscribed` acks surface as `subscribed` events; `authed`, `unsubscribed`
- * and `pong` are consumed here; venue error acks surface as `error` events.
+ * and `pong` are consumed here; venue error acks surface as `error` events —
+ * a refused subscription (`chainlink_key_required` 4010,
+ * `provider_required` 4011, `bad_filter`, `bad_channel`) as a non-fatal
+ * `SOCKET_SUBSCRIPTION_REFUSED` naming the subscription. The connection
+ * stays open and every other subscription keeps streaming.
  *
  * @module
  */
@@ -71,8 +85,16 @@ export type PolymarketPriceChannel =
   | 'price.equity.twap'
   | 'price.polymarket';
 
-/** A provider a price subscription can be pinned to. */
-export type PolymarketPriceProvider = 'chainlink' | 'pyth';
+/**
+ * A provider a price subscription is pinned to. `binance` serves
+ * `price.crypto` only; a pin elsewhere falls back to the symbol's default.
+ * The TWAP channels are served by Chainlink only.
+ */
+export type PolymarketPriceProvider = 'chainlink' | 'pyth' | 'binance';
+
+/** The provider sent when a filter names none on a channel that requires one. */
+export const POLYMARKET_DEFAULT_PRICE_PROVIDER: PolymarketPriceProvider =
+  'chainlink';
 
 /**
  * The symbols PolyBolt documents per channel (as of 2026-10-21). The
@@ -172,10 +194,13 @@ export type PolymarketPriceFilter = {
   /** TWAP channels: the averaging window. Only `60` carries data, and it is the default there. */
   windowSeconds?: number;
   /**
-   * Pin a vendor on `price.crypto`, `price.equity` or `price.equity.twap`.
-   * Omitted, the symbol's default (Chainlink wherever it serves the
-   * symbol). A pin the venue cannot serve falls back to that default — the
-   * `subscribed` event's `provider` names what was actually served.
+   * The vendor to pin on `price.crypto`, `price.equity` and the `.twap`
+   * channels — the venue requires one there (since 2026-11-30). Omitted,
+   * this socket sends `chainlink` ({@link POLYMARKET_DEFAULT_PRICE_PROVIDER}).
+   * A pin the venue cannot serve falls back to the symbol's default — read
+   * the `subscribed` event's `provider` for what was actually served. A
+   * subscription that ends up served by Chainlink needs
+   * `auth.chainlinkApiKey`. Not sent on `price.polymarket`.
    */
   provider?: PolymarketPriceProvider;
   assetId?: string;
@@ -184,10 +209,23 @@ export type PolymarketPriceFilter = {
 /** Options for {@link PolymarketPriceSocket}. */
 export type PolymarketPriceSocketOptions = FeedSocketOptions & {
   /**
-   * CLOB API credentials — required for the reference-price channels.
-   * Pass the same `auth` object as the REST `Polymarket` client.
+   * CLOB API credentials — required for the reference-price channels
+   * (pass the same `apiCredentials` as the REST `Polymarket` client) — and
+   * the Chainlink key Chainlink-served subscriptions need.
    */
-  auth?: { apiCredentials?: ClobApiCredentials };
+  auth?: {
+    apiCredentials?: ClobApiCredentials;
+    /**
+     * Chainlink Data Streams API key — the value labelled "Username" in
+     * your Chainlink Data Streams credentials (app.chain.link), not a
+     * Polymarket credential. Required by every subscription Chainlink
+     * serves, `price.crypto.twap` included, and by a pin that falls back to
+     * Chainlink. Sent as `chainlink_api_key` in the first auth frame of
+     * every connection; needs `apiCredentials`. 1–512 printable ASCII
+     * characters, no spaces.
+     */
+    chainlinkApiKey?: string;
+  };
   /** Subscriptions to open from the start. */
   subscriptions?: {
     channel: PolymarketPriceChannel;
@@ -253,13 +291,42 @@ type WireSubscription = { channel: string; filter: WireFilter };
 /** The averaging window every TWAP subscription defaults to — the only one carrying data. */
 const TWAP_WINDOW_SECONDS = 60;
 
+/** Channels whose filter must name a `provider` (since 2026-11-30). */
+const PROVIDER_CHANNELS: ReadonlySet<string> = new Set([
+  'price.crypto',
+  'price.crypto.twap',
+  'price.equity',
+  'price.equity.twap',
+]);
+
+/** Error-ack codes that refuse one subscription and leave the connection open. */
+const REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'chainlink_key_required',
+  'provider_required',
+  'bad_filter',
+  'bad_channel',
+]);
+
+const REFUSAL_HINTS: Record<string, string> = {
+  chainlink_key_required:
+    'Chainlink serves it — pass `auth.chainlinkApiKey` (a new key needs a new connection)',
+  provider_required: 'the filter needs a `provider`',
+};
+
+/** The venue's accepted form of a Chainlink key: 1–512 printable ASCII characters, no spaces. */
+const CHAINLINK_KEY_PATTERN = /^[!-~]{1,512}$/;
+
 function toWire(channel: string, filter: PolymarketPriceFilter): WireFilter {
   const wire: WireFilter = {};
   if (filter.symbol !== undefined) wire.symbol = filter.symbol.toLowerCase();
   const window = filter.windowSeconds ??
     (channel.endsWith('.twap') ? TWAP_WINDOW_SECONDS : undefined);
   if (window !== undefined) wire.window_seconds = window;
-  if (filter.provider !== undefined) wire.provider = filter.provider;
+  const provider = filter.provider ??
+    (PROVIDER_CHANNELS.has(channel)
+      ? POLYMARKET_DEFAULT_PRICE_PROVIDER
+      : undefined);
+  if (provider !== undefined) wire.provider = provider;
   if (filter.assetId !== undefined) wire.asset_id = filter.assetId;
   return wire;
 }
@@ -279,16 +346,20 @@ const keyOf = (channel: string, filter: WireFilter): string =>
  * const socket = new PolymarketPriceSocket({
  *   auth: {
  *     apiCredentials: { apiKey: '<key>', secret: '<secret>', passphrase: '<passphrase>' },
+ *     chainlinkApiKey: '<chainlink data streams username>',
  *   },
  *   subscriptions: [
  *     // The stream BTC up/down markets settle on — record it at full precision.
- *     { channel: 'price.crypto.twap', filter: { symbol: 'btcusd' } },
- *     { channel: 'price.crypto', filter: { symbol: 'btcusd', provider: 'pyth' } },
+ *     { channel: 'price.crypto.twap', filter: { symbol: 'btcusd', provider: 'chainlink' } },
+ *     { channel: 'price.crypto', filter: { symbol: 'btcusd', provider: 'binance' } },
  *   ],
  *   includeRaw: true,
  * });
  * for await (const event of socket) {
  *   if (event.type === 'subscribed') console.log('served by', event.data.provider);
+ *   if (event.type === 'error' && event.error.code === 'SOCKET_SUBSCRIPTION_REFUSED') {
+ *     console.warn('not served:', event.error.context.channel, event.error.context.venueCode);
+ *   }
  *   if (event.type === 'price') {
  *     console.log(event.channel, event.data.fullAccuracyValue, event.data.source, event.receivedAt);
  *   }
@@ -300,6 +371,7 @@ export class PolymarketPriceSocket
   extends FeedSocket<PolymarketPriceEvent, PolymarketError> {
   public readonly feed = 'polymarket-price';
   readonly #credentials?: ClobApiCredentials;
+  readonly #chainlinkApiKey?: string;
   readonly #subs = new Map<string, WireSubscription>();
   /** Subscribe requests awaiting acks this session: rid → its subscriptions. */
   readonly #pending = new Map<string, WireSubscription[]>();
@@ -315,6 +387,24 @@ export class PolymarketPriceSocket
     this._sendIntervalMs = 60;
     const creds = options.auth?.apiCredentials;
     if (creds) this.#credentials = { ...creds };
+    const chainlinkApiKey = options.auth?.chainlinkApiKey;
+    if (chainlinkApiKey !== undefined) {
+      if (!creds) {
+        throw new PolymarketError('INVALID_OPTIONS', {
+          method: 'PolymarketPriceSocket',
+          detail: '`auth.chainlinkApiKey` needs `auth.apiCredentials`',
+        });
+      }
+      if (!CHAINLINK_KEY_PATTERN.test(chainlinkApiKey)) {
+        // The venue ignores a malformed key without saying so.
+        throw new PolymarketError('INVALID_OPTIONS', {
+          method: 'PolymarketPriceSocket',
+          detail:
+            '`auth.chainlinkApiKey` must be 1–512 printable ASCII characters without spaces',
+        });
+      }
+      this.#chainlinkApiKey = chainlinkApiKey;
+    }
     for (const { channel, filter } of options.subscriptions ?? []) {
       const wire = toWire(channel, filter);
       this.#subs.set(keyOf(channel, wire), { channel, filter: wire });
@@ -373,6 +463,8 @@ export class PolymarketPriceSocket
         op: 'auth',
         rid: 'auth',
         auth: { apiKey, secret, passphrase },
+        ...(this.#chainlinkApiKey !== undefined &&
+          { chainlink_api_key: this.#chainlinkApiKey }),
       }));
       return;
     }
@@ -576,10 +668,33 @@ export class PolymarketPriceSocket
     }
     if (ack.op !== 'error') return false; // unsubscribed, pong, challenge
     const code = String(ack.code);
-    const detail = `${code}${ack.channel ? ` on ${ack.channel}` : ''}`;
+    const channel = typeof ack.channel === 'string' ? ack.channel : undefined;
+    const rid = typeof ack.rid === 'string' ? ack.rid : undefined;
+    const status = typeof ack.status === 'number' ? ack.status : undefined;
+    const detail = `${code}${channel ? ` on ${channel}` : ''}`;
     if (code === 'auth_invalid' || code === 'auth_attempts') {
       this._fail(
         this._error('SOCKET_AUTH_FAILED', { feed: this.feed, detail }),
+      );
+      return false;
+    }
+    const pending = rid ? this.#pending.get(rid) : undefined;
+    if (pending && REFUSAL_CODES.has(code)) {
+      // One subscription per channel per request, so rid + channel name it.
+      const filters = pending
+        .filter((s) => channel === undefined || s.channel === channel)
+        .map((s) => ({ ...s.filter }));
+      this._emitError(
+        this._error('SOCKET_SUBSCRIPTION_REFUSED', {
+          feed: this.feed,
+          channel: channel ?? '<channel unavailable>',
+          venueCode: code,
+          detail: REFUSAL_HINTS[code] ?? code,
+          rid,
+          filters,
+          ...(status !== undefined && { status }),
+        }),
+        receivedAt,
       );
       return false;
     }
@@ -588,6 +703,9 @@ export class PolymarketPriceSocket
         feed: this.feed,
         detail,
         venueCode: code,
+        ...(channel !== undefined && { channel }),
+        ...(rid !== undefined && { rid }),
+        ...(status !== undefined && { status }),
       }),
       receivedAt,
     );

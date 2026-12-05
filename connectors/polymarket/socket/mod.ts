@@ -66,6 +66,7 @@ export {
   type PolymarketUserSocketOptions,
 } from './PolymarketUserSocket.ts';
 export {
+  POLYMARKET_DEFAULT_PRICE_PROVIDER,
   POLYMARKET_PRICE_SYMBOLS,
   POLYMARKET_PRICE_WS_URL,
   type PolymarketPriceChannel,

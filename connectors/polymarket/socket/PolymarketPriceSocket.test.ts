@@ -7,6 +7,7 @@ import {
 import { collectUntil, MockFeedServer } from './fixtures/MockFeedServer.ts';
 import { envArgs } from '@utils';
 import { PolymarketUserSocket } from './PolymarketUserSocket.ts';
+import { PolymarketError } from '../errors/mod.ts';
 
 const CREDS = { apiKey: 'k', secret: 's', passphrase: 'p' };
 const live = (seq: number, extra: Record<string, unknown> = {}) => ({
@@ -65,9 +66,49 @@ describe('PolymarketPriceSocket', () => {
       rid: 's1',
       subscriptions: [{
         channel: 'price.crypto.twap',
-        filter: { symbol: 'btcusd', window_seconds: 60 },
+        filter: { symbol: 'btcusd', window_seconds: 60, provider: 'chainlink' },
       }],
     });
+  });
+
+  it('sends the Chainlink key as a top-level field of the first auth frame', async () => {
+    socket = new PolymarketPriceSocket({
+      url: server.url(),
+      auth: { apiCredentials: CREDS, chainlinkApiKey: 'cl-user' },
+    });
+    await socket.connect();
+    const conn = await server.connection();
+    await conn.waitFor((f) => f.includes('"op":"auth"'));
+    assertEquals(conn.json()[0], {
+      op: 'auth',
+      rid: 'auth',
+      auth: { apiKey: 'k', secret: 's', passphrase: 'p' },
+      chainlink_api_key: 'cl-user',
+    });
+  });
+
+  it('refuses a Chainlink key the venue would reject or ignore', () => {
+    const invalid = (auth: Record<string, unknown>) => {
+      try {
+        new PolymarketPriceSocket({ url: server.url(), auth });
+      } catch (error) {
+        assert(error instanceof PolymarketError);
+        return error.code;
+      }
+    };
+    assertEquals(invalid({ chainlinkApiKey: 'cl-user' }), 'INVALID_OPTIONS');
+    assertEquals(
+      invalid({ apiCredentials: CREDS, chainlinkApiKey: 'has space' }),
+      'INVALID_OPTIONS',
+    );
+    assertEquals(
+      invalid({ apiCredentials: CREDS, chainlinkApiKey: 'x'.repeat(513) }),
+      'INVALID_OPTIONS',
+    );
+    assertEquals(
+      invalid({ apiCredentials: CREDS, chainlinkApiKey: '' }),
+      'INVALID_OPTIONS',
+    );
   });
 
   it('defaults TWAP windows to 60s and never puts two subscriptions on one channel in a request', async () => {
@@ -90,10 +131,17 @@ describe('PolymarketPriceSocket', () => {
         op: 'subscribe',
         rid: 's1',
         subscriptions: [
-          { channel: 'price.crypto', filter: { symbol: 'ethusd' } },
+          {
+            channel: 'price.crypto',
+            filter: { symbol: 'ethusd', provider: 'chainlink' },
+          },
           {
             channel: 'price.crypto.twap',
-            filter: { symbol: 'btcusd', window_seconds: 60 },
+            filter: {
+              symbol: 'btcusd',
+              window_seconds: 60,
+              provider: 'chainlink',
+            },
           },
         ],
       },
@@ -113,7 +161,50 @@ describe('PolymarketPriceSocket', () => {
       rid: 's3',
       subscriptions: [{
         channel: 'price.equity.twap',
-        filter: { symbol: 'eurusd', window_seconds: 60 },
+        filter: { symbol: 'eurusd', window_seconds: 60, provider: 'chainlink' },
+      }],
+    });
+  });
+
+  it('always names a provider on the price channels, passes binance through and sends none on price.polymarket', async () => {
+    socket = new PolymarketPriceSocket({
+      url: server.url(),
+      subscriptions: [
+        { channel: 'price.equity', filter: { symbol: 'aapl' } },
+        {
+          channel: 'price.crypto',
+          filter: { symbol: 'btcusd', provider: 'binance' },
+        },
+        { channel: 'price.polymarket', filter: { assetId: '123' } },
+      ],
+    });
+    await socket.connect();
+    const conn = await server.connection();
+    await conn.waitFor(() => conn.json().length === 1);
+    assertEquals(conn.json()[0], {
+      op: 'subscribe',
+      rid: 's1',
+      subscriptions: [
+        {
+          channel: 'price.equity',
+          filter: { symbol: 'aapl', provider: 'chainlink' },
+        },
+        {
+          channel: 'price.crypto',
+          filter: { symbol: 'btcusd', provider: 'binance' },
+        },
+        { channel: 'price.polymarket', filter: { asset_id: '123' } },
+      ],
+    });
+    // The default is part of the subscription's identity: unsubscribing
+    // without a provider removes the defaulted one.
+    socket.unsubscribe('price.equity', { symbol: 'aapl' });
+    await conn.waitFor(() => conn.json().length === 2);
+    assertEquals(conn.json()[1], {
+      op: 'unsubscribe',
+      subscriptions: [{
+        channel: 'price.equity',
+        filter: { symbol: 'aapl', provider: 'chainlink' },
       }],
     });
   });
@@ -373,6 +464,101 @@ describe('PolymarketPriceSocket', () => {
     const err = events.at(-1);
     assert(err?.type === 'error' && !err.fatal);
     assertEquals(err.error.getContextValue('venueCode'), 'bad_filter');
+    assertEquals(err.error.code, 'SOCKET_VENUE_ERROR');
+  });
+
+  it('reports a refused subscription as a typed, non-fatal error naming it, and keeps streaming the rest', async () => {
+    socket = new PolymarketPriceSocket({
+      url: server.url(),
+      subscriptions: [
+        { channel: 'price.crypto.twap', filter: { symbol: 'btcusd' } },
+        {
+          channel: 'price.crypto',
+          filter: { symbol: 'btcusd', provider: 'pyth' },
+        },
+        {
+          channel: 'price.crypto',
+          filter: { symbol: 'hypeusd', provider: 'pyth' },
+        },
+      ],
+    });
+    const it = socket[Symbol.asyncIterator]();
+    await collectUntil(it, isType('connected'));
+    const conn = await server.connection();
+    await conn.waitFor(() => conn.json().length === 2);
+    // s1 carries the TWAP and btcusd; s2 carries hypeusd (one per channel).
+    conn.send({
+      op: 'error',
+      code: 'chainlink_key_required',
+      status: 4010,
+      channel: 'price.crypto.twap',
+      rid: 's1',
+    });
+    conn.send({
+      op: 'subscribed',
+      channel: 'price.crypto',
+      rid: 's1',
+      provider: 'pyth',
+    });
+    // hypeusd's pyth pin falls back to Chainlink, which needs the key.
+    conn.send({
+      op: 'error',
+      code: 'chainlink_key_required',
+      status: 4010,
+      channel: 'price.crypto',
+      rid: 's2',
+    });
+    conn.send(live(1));
+    const events = await collectUntil(it, isType('price'));
+    const refusals = events.filter((e) => e.type === 'error');
+    assertEquals(refusals.length, 2);
+    for (const e of refusals) {
+      assert(e.type === 'error' && !e.fatal);
+      assertEquals(e.error.code, 'SOCKET_SUBSCRIPTION_REFUSED');
+      assertEquals(e.error.context.venueCode, 'chainlink_key_required');
+      assertEquals(e.error.context.status, 4010);
+    }
+    const [twap, hype] = refusals;
+    assert(twap?.type === 'error' && hype?.type === 'error');
+    assertEquals(twap.error.context.channel, 'price.crypto.twap');
+    assertEquals(twap.error.context.rid, 's1');
+    assertEquals(twap.error.context.filters, [
+      { symbol: 'btcusd', window_seconds: 60, provider: 'chainlink' },
+    ]);
+    assertEquals(hype.error.context.filters, [{
+      symbol: 'hypeusd',
+      provider: 'pyth',
+    }]);
+    assert(hype.error.message.includes('auth.chainlinkApiKey'));
+    assert(events.some((e) => e.type === 'subscribed'));
+    assertEquals(socket.state, 'open');
+  });
+
+  it('types provider_required too', async () => {
+    socket = new PolymarketPriceSocket({
+      url: server.url(),
+      subscriptions: [{
+        channel: 'price.crypto',
+        filter: { symbol: 'btcusd' },
+      }],
+    });
+    const it = socket[Symbol.asyncIterator]();
+    await collectUntil(it, isType('connected'));
+    const conn = await server.connection();
+    await conn.waitFor((f) => f.includes('subscribe'));
+    conn.send({
+      op: 'error',
+      code: 'provider_required',
+      status: 4011,
+      channel: 'price.crypto',
+      rid: 's1',
+    });
+    const events = await collectUntil(it, isType('error'));
+    const err = events.at(-1);
+    assert(err?.type === 'error' && !err.fatal);
+    assertEquals(err.error.code, 'SOCKET_SUBSCRIPTION_REFUSED');
+    assertEquals(err.error.context.venueCode, 'provider_required');
+    assertEquals(err.error.context.status, 4011);
   });
 });
 
@@ -387,6 +573,8 @@ const apiCredentials = {
   passphrase: liveEnv.get('CONNECTOR_POLYMARKET_API_PASSPHRASE') ?? '',
 };
 const liveTestsEnabled = Object.values(apiCredentials).every((v) => !!v);
+/** Chainlink Data Streams key ("Username") — optional. */
+const chainlinkApiKey = liveEnv.get('CONNECTOR_POLYMARKET_CHAINLINK_API_KEY');
 
 describe({
   name: 'Polymarket sockets (authenticated) — live',
@@ -394,33 +582,14 @@ describe({
   bun: false,
   node: false,
   fn: () => {
-    it('PolyBolt: authenticates and streams a Chainlink BTC price', async () => {
-      const socket = new PolymarketPriceSocket({
-        auth: { apiCredentials },
-        subscriptions: [{
-          channel: 'price.crypto',
-          filter: { symbol: 'btcusd' },
-        }],
-        signal: AbortSignal.timeout(20_000),
-      });
-      let got: string | undefined;
-      for await (const event of socket) {
-        if (event.type === 'error' || event.type === 'invalid') {
-          throw event.error;
-        }
-        if (event.type === 'price' || event.type === 'price_snapshot') {
-          got = event.type;
-          break;
-        }
-      }
-      assert(got, 'no price within 20s');
-    });
-
-    it('PolyBolt: streams the Chainlink BTC 60s TWAP at full precision and names the served provider of a Pyth pin', async () => {
+    it('PolyBolt: streams BTC pinned to Binance and to Pyth without a Chainlink key', async () => {
       const socket = new PolymarketPriceSocket({
         auth: { apiCredentials },
         subscriptions: [
-          { channel: 'price.crypto.twap', filter: { symbol: 'btcusd' } },
+          {
+            channel: 'price.crypto',
+            filter: { symbol: 'btcusd', provider: 'binance' },
+          },
           {
             channel: 'price.crypto',
             filter: { symbol: 'btcusd', provider: 'pyth' },
@@ -428,30 +597,79 @@ describe({
         ],
         signal: AbortSignal.timeout(20_000),
       });
-      let twap: string | undefined;
-      let pinnedSource: string | undefined;
-      const acks: string[] = [];
+      const served = new Set<string>();
+      const sources = new Set<string>();
       for await (const event of socket) {
         if (event.type === 'error' || event.type === 'invalid') {
           throw event.error;
         }
-        if (event.type === 'subscribed') acks.push(event.data.channel);
-        if (event.type !== 'price' && event.type !== 'price_snapshot') {
-          continue;
+        if (event.type === 'subscribed' && event.data.provider) {
+          served.add(event.data.provider);
         }
-        if (event.channel === 'price.crypto') pinnedSource = event.data.source;
-        if (event.channel !== 'price.crypto.twap') continue;
-        if (event.type === 'price') twap = event.data.fullAccuracyValue;
-        else {
-          assertEquals(event.data.windowSeconds, 60);
-          twap = event.data.data.at(-1)?.fullAccuracyValue ?? twap;
+        if (event.type === 'price' || event.type === 'price_snapshot') {
+          sources.add(event.data.source);
         }
-        if (twap && pinnedSource) break;
+        if (sources.size === 2) break;
       }
-      assert(twap && /^\d+\.\d+$/.test(twap), `twap ${twap}`);
-      assert(pinnedSource, 'no price.crypto point');
-      assertEquals(acks.sort(), ['price.crypto', 'price.crypto.twap']);
+      assertEquals([...served].sort(), ['binance', 'pyth']);
+      assertEquals([...sources].sort(), ['binance', 'pyth']);
     });
+
+    // Chainlink-served streams need a Chainlink key (documented from
+    // 2026-11-30, not yet enforced on 2026-12-05). Without one, a typed
+    // refusal is the other acceptable outcome.
+    it(
+      'PolyBolt: streams the Chainlink BTC 60s TWAP at full precision (or refuses it, typed, without a key) and names the served provider of a Pyth pin',
+      async () => {
+        const socket = new PolymarketPriceSocket({
+          auth: {
+            apiCredentials,
+            ...(chainlinkApiKey && { chainlinkApiKey }),
+          },
+          subscriptions: [
+            { channel: 'price.crypto.twap', filter: { symbol: 'btcusd' } },
+            {
+              channel: 'price.crypto',
+              filter: { symbol: 'btcusd', provider: 'pyth' },
+            },
+          ],
+          signal: AbortSignal.timeout(20_000),
+        });
+        let twap: string | undefined;
+        let pinnedSource: string | undefined;
+        const acks: string[] = [];
+        for await (const event of socket) {
+          if (
+            event.type === 'error' && !chainlinkApiKey &&
+            event.error.code === 'SOCKET_SUBSCRIPTION_REFUSED' &&
+            event.error.context.venueCode === 'chainlink_key_required'
+          ) {
+            assert(!event.fatal);
+            return;
+          }
+          if (event.type === 'error' || event.type === 'invalid') {
+            throw event.error;
+          }
+          if (event.type === 'subscribed') acks.push(event.data.channel);
+          if (event.type !== 'price' && event.type !== 'price_snapshot') {
+            continue;
+          }
+          if (event.channel === 'price.crypto') {
+            pinnedSource = event.data.source;
+          }
+          if (event.channel !== 'price.crypto.twap') continue;
+          if (event.type === 'price') twap = event.data.fullAccuracyValue;
+          else {
+            assertEquals(event.data.windowSeconds, 60);
+            twap = event.data.data.at(-1)?.fullAccuracyValue ?? twap;
+          }
+          if (twap && pinnedSource) break;
+        }
+        assert(twap && /^\d+\.\d+$/.test(twap), `twap ${twap}`);
+        assert(pinnedSource, 'no price.crypto point');
+        assertEquals(acks.sort(), ['price.crypto', 'price.crypto.twap']);
+      },
+    );
 
     it('user channel: authenticates and stays connected', async () => {
       const socket = new PolymarketUserSocket({
