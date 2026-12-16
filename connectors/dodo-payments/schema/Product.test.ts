@@ -11,6 +11,17 @@ import {
   UpdateProductRequestSchemaObject,
 } from './Product.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 const ONE_TIME = { type: 'one_time_price', price: 4900, currency: 'USD' };
 
 const MONTHLY = {
@@ -160,9 +171,12 @@ describe('DodoPayments.schema.CreateProductRequest', () => {
   it('rejects unknown fields, at the top level and in the price', () => {
     const base = { name: 'Pack', tax_category: 'saas', price: ONE_TIME };
     asserts.assertStringIncludes(
-      CreateProductRequestSchemaObject.safeParse({ ...base, taxCategory: 'x' })[
-        0
-      ]!.message,
+      failure(
+        CreateProductRequestSchemaObject.safeParse({
+          ...base,
+          taxCategory: 'x',
+        })[0]!,
+      ),
       'taxCategory',
     );
     asserts.assertExists(
