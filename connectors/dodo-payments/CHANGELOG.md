@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/TundraSoft/tundra-connect/compare/dodo-payments-v0.8.0...dodo-payments-v0.8.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **dodo-payments:** name the failing field in REQUEST_VALIDATION_ERROR on Guardian 1.4 ([87a30b3](https://github.com/TundraSoft/tundra-connect/commit/87a30b36f7fb008b71cf8b15df0b7eea8a696181))
+* name the failing field in validation errors on Guardian 1.4 ([cedad51](https://github.com/TundraSoft/tundra-connect/commit/cedad518aa33e48ffa7d53d45055bb1062f9c03d))
+
 ## [0.8.0](https://github.com/TundraSoft/tundra-connect/compare/dodo-payments-v0.7.0...dodo-payments-v0.8.0) (2026-12-02)
 
 

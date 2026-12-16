@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3](https://github.com/TundraSoft/tundra-connect/compare/telegram-v0.3.2...telegram-v0.3.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* name the failing field in validation errors on Guardian 1.4 ([cedad51](https://github.com/TundraSoft/tundra-connect/commit/cedad518aa33e48ffa7d53d45055bb1062f9c03d))
+* **telegram:** name the failing field in REQUEST_VALIDATION_ERROR on Guardian 1.4 ([239d9ae](https://github.com/TundraSoft/tundra-connect/commit/239d9ae0752f225a57c6bc032772113fad67c2a5))
+
 ## [0.3.2](https://github.com/TundraSoft/tundra-connect/compare/telegram-v0.3.1...telegram-v0.3.2) (2026-12-02)
 
 

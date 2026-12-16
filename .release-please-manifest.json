@@ -12,7 +12,7 @@
   "connectors/coingecko": "0.2.1",
   "connectors/deribit": "0.1.0",
   "connectors/discord": "0.2.1",
-  "connectors/dodo-payments": "0.8.0",
+  "connectors/dodo-payments": "0.8.1",
   "connectors/eia": "0.1.0",
   "connectors/gcs": "0.2.1",
   "connectors/google-analytics": "0.1.1",
@@ -34,7 +34,7 @@
   "connectors/sentry": "0.2.1",
   "connectors/slack": "0.3.0",
   "connectors/stripe": "0.4.0",
-  "connectors/telegram": "0.3.2",
+  "connectors/telegram": "0.3.3",
   "connectors/twilio": "0.2.1",
   "connectors/upstash-redis": "0.2.1",
   "connectors/urlhaus": "0.2.1"
