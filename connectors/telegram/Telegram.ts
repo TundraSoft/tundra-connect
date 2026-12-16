@@ -1053,11 +1053,26 @@ export class Telegram extends RESTler<TelegramOptions> {
     const [error, value] = guard.safeParse(input);
     if (error) {
       throw new TelegramError('REQUEST_VALIDATION_ERROR', {
-        reason: error.message,
+        reason: Telegram.__describeInvalid(error as GuardianError),
         responseError: (error as GuardianError).toJSON(),
       }, error);
     }
     return value as B;
+  }
+
+  /**
+   * Guardian's summary plus each failing path. Guardian 1.4 reports an unknown
+   * key only as a cause at its own path, so the summary alone no longer names
+   * the field. Paths are keys and the messages describe values by type, so no
+   * secret is repeated.
+   */
+  private static __describeInvalid(error: GuardianError): string {
+    const fields = Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    );
+    return fields.length > 0
+      ? `${error.message}: ${fields.join('; ')}`
+      : error.message;
   }
 
   /** Case-insensitive single-header lookup across both {@link TelegramWebhookHeaders} shapes. */
