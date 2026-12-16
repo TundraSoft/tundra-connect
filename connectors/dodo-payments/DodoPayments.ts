@@ -2093,12 +2093,28 @@ export class DodoPayments extends RESTler<DodoPaymentsOptions> {
       throw new DodoPaymentsError(
         'REQUEST_VALIDATION_ERROR',
         {
-          reason: cause instanceof Error ? cause.message : 'validation failed',
+          reason: DodoPayments.__describeInvalid(cause),
           responseError: (cause as GuardianError | undefined)?.toJSON?.(),
         },
         cause instanceof Error ? cause : undefined,
       );
     }
+  }
+
+  /**
+   * Guardian's summary plus each failing path. Guardian 1.4 reports an unknown
+   * key only as a cause at its own path, so the summary alone no longer names
+   * the field.
+   */
+  private static __describeInvalid(cause: unknown): string {
+    if (!(cause instanceof Error)) return 'validation failed';
+    const causes = (cause as GuardianError).listCauses?.() ?? {};
+    const fields = Object.entries(causes).map(([path, why]) =>
+      `${path}: ${why}`
+    );
+    return fields.length > 0
+      ? `${cause.message}: ${fields.join('; ')}`
+      : cause.message;
   }
 
   /**

@@ -6,6 +6,17 @@ import {
   ProductCartItemSchemaObject,
 } from './CreatePayment.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 const base = {
   product_cart: [{ product_id: 'prd_1', quantity: 1 }],
   customer: { email: 'a@example.com', name: 'Ada' },
@@ -65,7 +76,7 @@ describe('DodoPayments.schema.CreatePaymentRequest', () => {
       ...base,
       discountCodes: ['SAVE20'],
     });
-    asserts.assertStringIncludes(error!.message, 'discountCodes');
+    asserts.assertStringIncludes(failure(error!), 'discountCodes');
   });
 
   it('rejects unknown fields in the cart, customer and billing', () => {
