@@ -5,6 +5,17 @@ import {
   ReplyParametersSchemaObject,
 } from './MessageOptions.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 describe('Telegram.schema.MessageOptions', () => {
   describe('LinkPreviewOptionsSchemaObject', () => {
     it('accepts the documented fields', () => {
@@ -24,7 +35,7 @@ describe('Telegram.schema.MessageOptions', () => {
         is_disable: true,
       });
       asserts.assertExists(error);
-      asserts.assertStringIncludes(error.message, 'is_disable');
+      asserts.assertStringIncludes(failure(error), 'is_disable');
     });
 
     it('does not coerce a string boolean', () => {

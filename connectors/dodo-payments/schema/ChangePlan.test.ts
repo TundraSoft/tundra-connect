@@ -6,6 +6,17 @@ import {
   ProrationBillingModeSchemaObject,
 } from './ChangePlan.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 const valid = {
   product_id: 'pdt_pro',
   quantity: 1,
@@ -40,9 +51,12 @@ describe('DodoPayments.schema.ProrationBillingMode', () => {
 describe('DodoPayments.schema.ChangePlanRequest', () => {
   it('rejects unknown fields, at the top level and in an addon', () => {
     asserts.assertStringIncludes(
-      ChangePlanRequestSchemaObject.safeParse({ ...valid, discountCodes: [] })[
-        0
-      ]!.message,
+      failure(
+        ChangePlanRequestSchemaObject.safeParse({
+          ...valid,
+          discountCodes: [],
+        })[0]!,
+      ),
       'discountCodes',
     );
     asserts.assertExists(
