@@ -5,6 +5,17 @@ import {
   SendMessageRequestSchemaObject,
 } from './SendMessage.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 describe('Telegram.schema.SendMessage', () => {
   it('accepts the minimal required fields', () => {
     const [error, request] = SendMessageRequestSchemaObject.safeParse({
@@ -114,7 +125,7 @@ describe('Telegram.schema.SendMessage', () => {
       disable_notifications: true,
     });
     asserts.assertExists(error);
-    asserts.assertStringIncludes(error.message, 'disable_notifications');
+    asserts.assertStringIncludes(failure(error), 'disable_notifications');
   });
 
   it('does not coerce a string boolean or a numeric-string thread id', () => {

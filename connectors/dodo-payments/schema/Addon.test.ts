@@ -8,6 +8,17 @@ import {
   UpdateAddonRequestSchemaObject,
 } from './Addon.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 const ADDON = {
   id: 'adn_1',
   business_id: 'biz_1',
@@ -105,7 +116,7 @@ describe('DodoPayments.schema.CreateAddonRequest', () => {
       ...CREATE,
       image_id: '6f1c0e1c-2b0e-4f5a-9a51-0b7c1a2d3e4f',
     });
-    asserts.assertStringIncludes(error!.message, 'image_id');
+    asserts.assertStringIncludes(failure(error!), 'image_id');
   });
 });
 

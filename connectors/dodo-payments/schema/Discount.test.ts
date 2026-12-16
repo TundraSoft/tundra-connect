@@ -10,6 +10,17 @@ import {
   UpdateDiscountRequestSchemaObject,
 } from './Discount.ts';
 
+/** Guardian's message plus each failing path: Guardian 1.4 names an unknown key only at its own path. */
+const failure = (
+  error: { message: string; listCauses(): Record<string, string> },
+): string =>
+  [
+    error.message,
+    ...Object.entries(error.listCauses()).map(([path, why]) =>
+      `${path}: ${why}`
+    ),
+  ].join('; ');
+
 const PERCENTAGE = { type: 'percentage', amount: 1500 };
 
 const FLAT = {
@@ -118,7 +129,7 @@ describe('DodoPayments.schema.CreateDiscountRequest', () => {
       usageLimit: 5,
     });
     asserts.assertExists(error);
-    asserts.assertStringIncludes(error.message, 'usageLimit');
+    asserts.assertStringIncludes(failure(error), 'usageLimit');
   });
 
   it('rejects a numeric string or a boolean string — no coercion', () => {
