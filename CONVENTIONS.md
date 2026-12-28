@@ -435,8 +435,9 @@ connectors/<connect>/socket/
   (`@tundraconnect/<connect>`), never a relative path.
 - The weekly health check type-checks every README `` ```ts `` block against
   the published package, so each block must compile on its own. A block
-  that builds on the README's first block (its imports and `client`) is
-  tagged `` ```ts continued `` and is checked appended to it; tag a block
+  that builds on the README's setup block (the first one importing the
+  package's entry point, with its `client`) is tagged `` ```ts continued ``
+  and is checked appended to it; tag a block
   `` ```ts ignore `` only when it cannot compile at all (e.g. a before/after
   migration snippet).
 
