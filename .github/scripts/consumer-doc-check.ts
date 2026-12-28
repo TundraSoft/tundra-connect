@@ -27,12 +27,13 @@ async function readMeta(): Promise<WorkspaceMeta> {
 }
 
 /**
- * A block tagged ` ```ts continued ` builds on the README's first checked
- * block (its setup: imports and the `client`), so it is checked appended to
- * that block, inside its own `{ }` scope so names can repeat across
- * sections.
+ * A block tagged ` ```ts continued ` builds on the README's setup block (its
+ * imports and the `client`), so it is checked appended to that block, inside
+ * its own `{ }` scope so names can repeat across sections. The setup block is
+ * the first one importing the package's entry point: "Testing your code" often
+ * comes earlier and imports only `<package>/errors`.
  */
-function extractExamples(markdown: string): string[] {
+function extractExamples(markdown: string, jsrName: string): string[] {
   const examples: string[] = [];
   let base: string | undefined;
   const fence = /```(ts|typescript)\b([^\n]*)\n([\s\S]*?)```/g;
@@ -43,7 +44,7 @@ function extractExamples(markdown: string): string[] {
       examples.push(`${base}\n{\n${code}}\n`);
       continue;
     }
-    base ??= code;
+    if (code.includes(`from '${jsrName}'`)) base ??= code;
     examples.push(code);
   }
   return examples;
@@ -53,13 +54,11 @@ async function checkConnect(name: string): Promise<boolean> {
   const readme = await Deno.readTextFile(
     `${ROOT}${CONNECTORS_DIR}/${name}/README.md`,
   ).catch(() => '');
-  const examples = extractExamples(readme);
-  if (examples.length === 0) return true;
-
   const jsrName =
     await Deno.readTextFile(`${ROOT}${CONNECTORS_DIR}/${name}/deno.json`)
       .then((text) => (JSON.parse(text) as { name?: string }).name)
       .catch(() => undefined) ?? `@tundraconnect/${name}`;
+  const examples = extractExamples(readme, jsrName);
 
   let ok = true;
   for (const [index, code] of examples.entries()) {
