@@ -60,6 +60,15 @@ documentation:
 'connector: gcs':
   - changed-files:
       - any-glob-to-any-file: connectors/gcs/**
+'connector: gitea':
+  - changed-files:
+      - any-glob-to-any-file: connectors/gitea/**
+'connector: github':
+  - changed-files:
+      - any-glob-to-any-file: connectors/github/**
+'connector: gitlab':
+  - changed-files:
+      - any-glob-to-any-file: connectors/gitlab/**
 'connector: google-analytics':
   - changed-files:
       - any-glob-to-any-file: connectors/google-analytics/**

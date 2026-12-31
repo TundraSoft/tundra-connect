@@ -15,7 +15,7 @@ if you'd like to champion one.
 
 <!-- workspace:shipped:start -->
 
-39 connects are implemented today:
+42 connects are implemented today:
 
 - **[Affonso](connectors/affonso/README.md)** — Typed Affonso affiliate-marketing API client: manage affiliates, referrals, commissions, bonuses, payouts and coupons, track clicks, signups and conversions server-side, sign affiliates into the portal, and verify webhook signatures.
 - **[Algolia](connectors/algolia/README.md)** — Typed Algolia Search client: search, save, fetch, delete and browse index records, and wait for indexing tasks to finish.
@@ -33,6 +33,9 @@ if you'd like to champion one.
 - **[DodoPayments](connectors/dodo-payments/README.md)** — Typed Dodo Payments client: create, verify and refund payments, manage subscriptions and plan changes, sync products and discount codes, open the customer portal, and verify Standard Webhooks signatures.
 - **[EIA](connectors/eia/README.md)** — Typed U.S. EIA Open Data API v2 client for Deno, Bun, Node.js, browsers and Cloudflare Workers: any route and facet, auto-pagination past the 5,000-row limit, and helpers for WTI/Brent spot prices and Weekly Petroleum Status Report stocks.
 - **[GCS](connectors/gcs/README.md)** — Typed Google Cloud Storage client with bearer or service-account auth: upload, download, list, inspect and delete objects, including resumable streamed uploads for large files.
+- **[Gitea](connectors/gitea/README.md)** — Typed Gitea and Forgejo API client, Codeberg included: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.
+- **[GitHub](connectors/github/README.md)** — Typed GitHub REST API client: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.
+- **[GitLab](connectors/gitlab/README.md)** — Typed GitLab REST API client for gitlab.com and self-managed servers: create, read, update, label and comment on issues, open and merge merge requests, read projects, manage project webhooks, and verify and parse webhook deliveries.
 - **[GoogleAnalytics](connectors/google-analytics/README.md)** — Typed Google Analytics 4 Measurement Protocol client: send server-side events and validate them against the debug endpoint, with GA4's event, parameter and user-property limits checked before the request is made.
 - **[GoogleCertificateManager](connectors/google-certificate-manager/README.md)** — Typed Google Cloud Certificate Manager client: create, read, list and delete managed TLS certificates and certificate map entries, poll long-running operations, with service-account auth on Workers, Deno, Bun and Node.
 - **[GoogleWebRisk](connectors/google-web-risk/README.md)** — Typed Google Web Risk client: check a URL against Google's malware, phishing and unwanted-software lists with the Lookup API's uris:search, under a hard per-call deadline.
@@ -101,6 +104,10 @@ speaks their API:
 
 ## Not planned
 
+- **Bitbucket** — Atlassian removed Bitbucket's issue tracker in August 2026, and
+  its API now answers 410, so it cannot offer the issue methods the
+  [`github`](connectors/github/README.md), [`gitlab`](connectors/gitlab/README.md)
+  and [`gitea`](connectors/gitea/README.md) connects share.
 - **Surepass** (KYC verification) — removed. Its former docs URL redirects
   into a console/login flow and the public API reference could not be
   reached. Re-add only when vendor documentation or access is available.

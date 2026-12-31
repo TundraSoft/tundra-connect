@@ -77,6 +77,18 @@ component_management:
         name: gcs
         paths:
           - connectors/gcs/**
+      - component_id: gitea
+        name: gitea
+        paths:
+          - connectors/gitea/**
+      - component_id: github
+        name: github
+        paths:
+          - connectors/github/**
+      - component_id: gitlab
+        name: gitlab
+        paths:
+          - connectors/gitlab/**
       - component_id: google-analytics
         name: google-analytics
         paths:

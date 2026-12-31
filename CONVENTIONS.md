@@ -495,6 +495,13 @@ the names still match the vendor's docs.
 Errors follow the same rule: every payment connect's error class has typed
 `vendorCode` and `status` getters next to `code` and `transient`.
 
+The git hosting connects (`github`, `gitlab`, `gitea`) go further: they share
+arguments and result shapes too (`Issue`, `Comment`, `Label`, `Repository`,
+`Webhook`, `IssueWebhookEvent`), so one caller can serve every host. Change a
+shared shape in all three. Their `verifyWebhook` resolves to a boolean, and
+`parseWebhook` reads the event; elsewhere `verifyWebhook` throws, or returns
+the event.
+
 A vendor-specific operation with no shared verb (`captureOrder`,
 `chargeSubscription`) keeps the vendor's name. When an existing method is
 renamed to fit, keep the old name as a `@deprecated` alias that delegates

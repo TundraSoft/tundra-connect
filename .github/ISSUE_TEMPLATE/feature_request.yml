@@ -26,6 +26,9 @@ body:
         - DodoPayments
         - EIA
         - GCS
+        - Gitea
+        - GitHub
+        - GitLab
         - GoogleAnalytics
         - GoogleCertificateManager
         - GoogleWebRisk
