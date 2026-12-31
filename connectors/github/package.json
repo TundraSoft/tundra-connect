@@ -1,0 +1,35 @@
+{
+  "name": "@tundraconnect/github",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Typed GitHub REST API client: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.",
+  "keywords": [
+    "github",
+    "github-api",
+    "issues",
+    "pull-requests",
+    "labels",
+    "webhooks",
+    "webhook-signature",
+    "octokit-alternative",
+    "git",
+    "issue-tracker",
+    "typescript",
+    "deno",
+    "bun",
+    "nodejs",
+    "cloudflare-workers",
+    "tundraconnect"
+  ],
+  "exports": {
+    ".": "./mod.ts",
+    "./schemas": "./schema/mod.ts",
+    "./errors": "./errors/mod.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@tundralibs/utils": "npm:@jsr/tundralibs__utils@^1.3.1"
+  }
+}
