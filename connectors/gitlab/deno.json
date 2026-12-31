@@ -1,0 +1,13 @@
+{
+  "name": "@tundraconnect/gitlab",
+  "version": "0.0.0",
+  "description": "Typed GitLab REST API client for gitlab.com and self-managed servers: create, read, update, label and comment on issues, open and merge merge requests, read projects, manage project webhooks, and verify and parse webhook deliveries.",
+  "exports": {
+    ".": "./mod.ts",
+    "./schemas": "./schema/mod.ts",
+    "./errors": "./errors/mod.ts"
+  },
+  "imports": {
+    "@utils": "jsr:@tundralibs/utils@^1.8.3"
+  }
+}

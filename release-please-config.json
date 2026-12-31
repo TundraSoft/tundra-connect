@@ -238,6 +238,42 @@
         }
       ]
     },
+    "connectors/gitea": {
+      "release-type": "node",
+      "component": "gitea",
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "deno.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
+    "connectors/github": {
+      "release-type": "node",
+      "component": "github",
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "deno.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
+    "connectors/gitlab": {
+      "release-type": "node",
+      "component": "gitlab",
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "deno.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
     "connectors/google-analytics": {
       "release-type": "node",
       "component": "google-analytics",

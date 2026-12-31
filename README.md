@@ -29,6 +29,9 @@ failures surface as one typed error class per vendor.
   Pyth Pro, Deribit options, DVOL and order books (REST and WebSocket)
 - **Search, data and operations:** Algolia, Upstash Redis, Sentry,
   OpenWeatherMap
+- **Git hosting and issue tracking:** GitHub, GitLab, Gitea and Forgejo
+  (Codeberg included): issues, comments, labels, pull and merge requests,
+  webhooks
 - **Weather:** Open-Meteo (forecasts per model, ensembles, archived model
   runs), aviationweather.gov METAR, SPECI and TAF reports
 - **Energy:** U.S. EIA open data (WTI and Brent spot prices, weekly
@@ -69,6 +72,9 @@ CI-verified).
 - **[DodoPayments](./connectors/dodo-payments/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/dodo-payments)](https://jsr.io/@tundraconnect/dodo-payments) — Typed Dodo Payments client: create, verify and refund payments, manage subscriptions and plan changes, sync products and discount codes, open the customer portal, and verify Standard Webhooks signatures.
 - **[EIA](./connectors/eia/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/eia)](https://jsr.io/@tundraconnect/eia) — Typed U.S. EIA Open Data API v2 client for Deno, Bun, Node.js, browsers and Cloudflare Workers: any route and facet, auto-pagination past the 5,000-row limit, and helpers for WTI/Brent spot prices and Weekly Petroleum Status Report stocks.
 - **[GCS](./connectors/gcs/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/gcs)](https://jsr.io/@tundraconnect/gcs) — Typed Google Cloud Storage client with bearer or service-account auth: upload, download, list, inspect and delete objects, including resumable streamed uploads for large files.
+- **[Gitea](./connectors/gitea/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/gitea)](https://jsr.io/@tundraconnect/gitea) — Typed Gitea and Forgejo API client, Codeberg included: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.
+- **[GitHub](./connectors/github/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/github)](https://jsr.io/@tundraconnect/github) — Typed GitHub REST API client: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.
+- **[GitLab](./connectors/gitlab/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/gitlab)](https://jsr.io/@tundraconnect/gitlab) — Typed GitLab REST API client for gitlab.com and self-managed servers: create, read, update, label and comment on issues, open and merge merge requests, read projects, manage project webhooks, and verify and parse webhook deliveries.
 - **[GoogleAnalytics](./connectors/google-analytics/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/google-analytics)](https://jsr.io/@tundraconnect/google-analytics) — Typed Google Analytics 4 Measurement Protocol client: send server-side events and validate them against the debug endpoint, with GA4's event, parameter and user-property limits checked before the request is made.
 - **[GoogleCertificateManager](./connectors/google-certificate-manager/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/google-certificate-manager)](https://jsr.io/@tundraconnect/google-certificate-manager) — Typed Google Cloud Certificate Manager client: create, read, list and delete managed TLS certificates and certificate map entries, poll long-running operations, with service-account auth on Workers, Deno, Bun and Node.
 - **[GoogleWebRisk](./connectors/google-web-risk/README.md)** [![JSR](https://jsr.io/badges/@tundraconnect/google-web-risk)](https://jsr.io/@tundraconnect/google-web-risk) — Typed Google Web Risk client: check a URL against Google's malware, phishing and unwanted-software lists with the Lookup API's uris:search, under a hard per-call deadline.
@@ -118,6 +124,9 @@ dependencies. Check the connect's README for exactly which endpoints.
 | `@sendgrid/mail`                                  | `@tundraconnect/sendgrid`                   |
 | `razorpay`                                        | `@tundraconnect/razorpay`                   |
 | `@paddle/paddle-node-sdk`                         | `@tundraconnect/paddle`                     |
+| `octokit`, `@octokit/rest`                        | `@tundraconnect/github`                     |
+| `@gitbeaker/rest`                                 | `@tundraconnect/gitlab`                     |
+| `gitea-js`                                        | `@tundraconnect/gitea`                      |
 | `algoliasearch`                                   | `@tundraconnect/algolia`                    |
 | `@upstash/redis`                                  | `@tundraconnect/upstash-redis`              |
 | `@polymarket/clob-client`                         | `@tundraconnect/polymarket`                 |
