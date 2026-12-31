@@ -1,6 +1,6 @@
 {
   "name": "@tundraconnect/gitea",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Typed Gitea and Forgejo API client, Codeberg included: create, read, update, label and comment on issues, open and merge pull requests, read repositories, manage repository webhooks, and verify and parse webhook deliveries.",
   "exports": {
     ".": "./mod.ts",
